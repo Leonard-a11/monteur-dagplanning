@@ -1,0 +1,20 @@
+# Dagplanning (PHP-versie): routes en headers
+Options -Indexes
+DirectoryIndex index.html
+
+<IfModule mod_headers.c>
+  Header always set X-Content-Type-Options "nosniff"
+  Header always set Referrer-Policy "no-referrer"
+  <Files "sw.js">
+    Header set Cache-Control "no-cache"
+  </Files>
+</IfModule>
+
+AddType application/manifest+json .webmanifest
+
+RewriteEngine On
+# Alle API-verzoeken en het persoonlijke manifest naar api.php
+RewriteRule ^api/ api.php [L,QSA]
+RewriteRule ^m/[^/]+/manifest\.webmanifest$ api.php [L,QSA]
+# De persoonlijke monteurslink toont de monteur-app
+RewriteRule ^m/[^/]+/?$ monteur.html [L]

@@ -2,6 +2,8 @@
 
 Vervangt het dagelijkse A4'tje uit Excel/PowerPoint. De planner vult per dag per monteur de klussen en mee te nemen onderdelen in. Elke monteur ziet zijn eigen planning op de telefoon en krijgt op werkdagen om **08:00** een melding.
 
+> Dit is de **PHP-versie** (branch `php`): draait op elk gewoon webhostingpakket met PHP 8.1+, zonder Node.js. De Node.js-versie staat op `main`.
+
 ## Wat zit erin
 
 **Voor de planner** (`/`, met wachtwoord):
@@ -30,58 +32,24 @@ Vervangt het dagelijkse A4'tje uit Excel/PowerPoint. De planner vult per dag per
 
 In het monteursoverzicht staat daarna 🔔 bij de naam. Is een telefoon kwijt of is iemand uit dienst, gebruik dan **♻️ Nieuwe link** of **Inactief maken**.
 
-## Lokaal draaien
-
-```bash
-npm install
-PLANNER_WACHTWOORD=geheim npm start
-```
-
-Open http://localhost:3000. Pushmeldingen vereisen HTTPS; alleen `localhost` werkt ook zonder.
-
 ## Online zetten op Plesk (bijv. Cloud86)
 
-Werkt op elk Plesk-pakket met de **Node.js**-extensie, en kost niets extra.
+Werkt op elk Plesk-pakket met PHP 8.1 of hoger (met de standaardextensies pdo_sqlite, openssl en curl). Geen Node.js nodig.
 
 1. **Subdomein aanmaken**, bijv. `planning.jullie-bedrijf.nl`, en een gratis **Let's Encrypt**-certificaat aanzetten. HTTPS is verplicht voor pushmeldingen.
-2. **Bestanden uploaden** naar de map van het subdomein, bijv. via *Git* in Plesk (koppel deze repo) of via Bestandsbeheer. De map `node_modules` en `data` hoef je niet mee te sturen.
-3. **Node.js** openen bij het subdomein:
-   - Node.js-versie: de nieuwste (minimaal 20; 22 of hoger aanbevolen)
-   - Document Root: `/public` (pad van het subdomein + `/public`)
-   - Application Root: de map van het subdomein
-   - Application Startup File: `app.cjs`
-   - Omgevingsvariabelen: `PLANNER_WACHTWOORD` = een sterk wachtwoord, en `VAPID_CONTACT` = `mailto:planning@jullie-bedrijf.nl`
-   - Klik **NPM install** en daarna **Enable Node.js** / **Restart App**.
-4. **Ochtendmelding instellen.** Plesk zet de app stil als er even niemand komt, en dan mist hij de interne melding van 08:00. Daarom:
-   - Log in op het plannerscherm, ga naar **👷 Monteurs** → *⚙️ Instelling voor de ochtendmelding* en kopieer de URL.
-   - Ga in Plesk naar **Geplande taken** → *Taak toevoegen* → type **URL ophalen**, plak de URL en kies *Cron-stijl* `0 8 * * 1-5` (werkdagen 08:00).
-   - Let op de tijdzone van de taak in Plesk. Er gaat nooit meer dan één ochtendmelding per dag uit, ook als zowel de app zelf als de geplande taak hem verstuurt.
+2. **Bestanden erop zetten** via *Git* in Plesk: koppel deze repo, kies branch **`php`** en laat hem uitrollen naar de map van het subdomein.
+3. **Document root** van het subdomein op `<map van het subdomein>/public` zetten (*Hosting* › *Hostinginstellingen*). Zo zijn de code en de database niet via het web bereikbaar.
+4. **Wachtwoord instellen.** Open de site één keer; daarna staat er `data/instellingen.php`. Open dat bestand in Plesk › *Bestanden* en vul `planner_wachtwoord` (en eventueel `vapid_contact`) in.
+5. **Ochtendmelding instellen.** Log in op het plannerscherm, ga naar **👷 Monteurs** › *⚙️ Instelling voor de ochtendmelding* en kopieer de URL. Ga in Plesk naar **Geplande taken** › *Taak toevoegen* › type **URL ophalen**, plak de URL en kies *Cron-stijl* `0 8 * * 1-5` (werkdagen 08:00). Let op de tijdzone van de taak. Er gaat nooit meer dan één ochtendmelding per dag uit.
 
-Lukt `NPM install` niet door `better-sqlite3`? Dan gebruikt de app automatisch de ingebouwde SQLite van Node (Node 22.13 of hoger). Dat staat in de log als `node:sqlite`.
+### Instellingen (`data/instellingen.php`)
 
-## Online zetten met Docker (Fly.io, eigen server of NAS)
-
-```bash
-fly launch --no-deploy --copy-config        # kies een unieke app-naam
-fly volumes create planning_data --region ams --size 1
-fly secrets set PLANNER_WACHTWOORD='kies-een-sterk-wachtwoord' VAPID_CONTACT='mailto:planning@jullie-bedrijf.nl'
-fly deploy
-```
-
-Elke host die een Docker-container met een blijvende schijf kan draaien werkt ook. Zet `DATA_DIR` op die schijf.
-
-### Instellingen (omgevingsvariabelen)
-
-| Variabele | Standaard | Uitleg |
+| Instelling | Standaard | Uitleg |
 |---|---|---|
-| `PLANNER_WACHTWOORD` | *(tijdelijk, staat in de log)* | Wachtwoord van het plannerscherm. **Altijd instellen.** |
-| `MELDING_TIJD` | `08:00` | Tijdstip van de ochtendmelding |
-| `MELDING_DAGEN` | `1-5` | Dagen in cron-notatie (`1-5` = ma t/m vr, `1-6` = ma t/m za) |
-| `TIJDZONE` | `Europe/Amsterdam` | |
-| `VAPID_CONTACT` | `mailto:planning@example.com` | Contactadres voor de pushdiensten van Apple en Google |
-| `DATA_DIR` | `./data` | Map voor de database |
-| `CRON_SLEUTEL` | *(automatisch)* | Geheime sleutel in de URL voor de geplande taak |
-| `PORT` | `3000` | |
+| `planner_wachtwoord` | *(leeg)* | Wachtwoord van het plannerscherm. Zolang dit leeg is kan niemand inloggen. |
+| `vapid_contact` | `mailto:planning@example.com` | Contactadres voor de pushdiensten van Apple en Google |
+| `melding_tijd` | `08:00` | Alleen ter informatie in de app; het echte tijdstip staat in de geplande taak |
+| `tijdzone` | `Europe/Amsterdam` | |
 
 De sleutels voor pushmeldingen (VAPID) worden bij de eerste start automatisch aangemaakt en in de database bewaard. Gooi de database dus niet weg, anders moeten alle monteurs de meldingen opnieuw aanzetten.
 
@@ -89,10 +57,9 @@ De sleutels voor pushmeldingen (VAPID) worden bij de eerste start automatisch aa
 
 ## Techniek
 
-- `app.cjs`: startbestand voor Plesk/Passenger
-- `src/server.js`: Express-API, login van de planner (ondertekende cookie), de cron-taak voor 08:00 en de cron-URL
-- `src/sqlite.js`: opent de database met better-sqlite3, of anders de ingebouwde node:sqlite
-- `src/db.js`: SQLite (better-sqlite3) en het datamodel: monteurs, klussen, onderdelen, mededelingen en push-abonnementen
-- `src/push.js`: Web Push (VAPID); verlopen abonnementen worden automatisch opgeruimd
-- `public/`: planner (`index.html`, `planner.js`), monteur-app (`monteur.html`, `monteur.js`) en service worker (`sw.js`), zonder build-stap
+- `public/`: de webmap. Planner (`index.html`, `planner.js`), monteur-app (`monteur.html`, `monteur.js`), service worker (`sw.js`), zonder build-stap. `.htaccess` stuurt `/api/…` naar `api.php` en `/m/<token>` naar de monteur-app.
+- `php/app.php`: de API, login van de planner (ondertekende cookie) en de cron-URL
+- `php/db.php`: SQLite (PDO) en het datamodel: monteurs, klussen, onderdelen, mededelingen en push-abonnementen
+- `php/push.php`: Web Push (VAPID + aes128gcm) in pure PHP met openssl; verlopen abonnementen worden automatisch opgeruimd
+- `data/`: database en instellingen (niet in Git)
 - `scripts/maak-iconen.mjs`: genereert de app-iconen opnieuw
