@@ -350,8 +350,8 @@ try {
             'start_url' => "/m/{$g[0]}",
             'scope' => '/',
             'display' => 'standalone',
-            'background_color' => '#f4f6f8',
-            'theme_color' => '#1f4e79',
+            'background_color' => '#f4f4f1',
+            'theme_color' => '#fdc600',
             'icons' => [
                 ['src' => '/icons/icon-192.png', 'sizes' => '192x192', 'type' => 'image/png'],
                 ['src' => '/icons/icon-512.png', 'sizes' => '512x512', 'type' => 'image/png', 'purpose' => 'any maskable'],

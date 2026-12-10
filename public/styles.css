@@ -1,60 +1,95 @@
+/* Hevotec-huisstijl: geel #fdc600, antraciet #17191c, gebroken wit #f4f4f1. */
+@font-face {
+  font-family: 'Hanken Grotesk';
+  font-style: normal;
+  font-weight: 400 800;
+  font-display: swap;
+  src: url('/fonts/hanken-grotesk.woff2') format('woff2');
+}
+
 :root {
-  --blauw: #1f4e79;
-  --blauw-licht: #e8f0f8;
+  --geel: #fdc600;
+  --geel-donker: #e0af00;
+  --geel-licht: #fff6d4;
+  --zwart: #17191c;
+  --antraciet: #2a2d31;
+  --creme: #f4f4f1;
   --groen: #2e7d32;
-  --groen-licht: #e6f4e7;
+  --groen-licht: #e8f3e8;
   --rood: #c62828;
-  --geel: #fff4d6;
-  --rand: #d8dee5;
-  --tekst: #1d2733;
-  --grijs: #5f6b78;
-  --achtergrond: #f4f6f8;
-  --radius: 10px;
-  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --rand: #e2e2dc;
+  --tekst: #17191c;
+  --grijs: #6b6d70;
+  --radius: 8px;
+  --schaduw: 0 1px 2px rgba(23, 25, 28, .06), 0 4px 14px rgba(23, 25, 28, .05);
+  /* Oude namen, nog gebruikt in een paar regels */
+  --blauw: var(--zwart);
+  --blauw-licht: var(--creme);
+  font-family: 'Hanken Grotesk', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  font-weight: 500;
   color: var(--tekst);
-  background: var(--achtergrond);
+  background: var(--creme);
 }
 
 * { box-sizing: border-box; }
-body { margin: 0; line-height: 1.4; }
-h1, h2, h3 { margin: 0; line-height: 1.2; }
+body { margin: 0; line-height: 1.45; -webkit-font-smoothing: antialiased; }
+h1, h2, h3 { margin: 0; line-height: 1.15; font-weight: 700; letter-spacing: -.01em; }
 [hidden] { display: none !important; }
+a { color: inherit; }
 
 button, .knop {
   font: inherit;
+  font-weight: 600;
   border: 1px solid var(--rand);
   background: #fff;
   color: var(--tekst);
-  border-radius: 8px;
-  padding: .5rem .85rem;
+  border-radius: 6px;
+  padding: .55rem .9rem;
   cursor: pointer;
   text-decoration: none;
   display: inline-flex;
   align-items: center;
-  gap: .35rem;
+  gap: .4rem;
+  transition: background .15s, border-color .15s, color .15s;
 }
-button:hover { border-color: var(--blauw); }
-button.primair { background: var(--blauw); border-color: var(--blauw); color: #fff; }
+button:hover, .knop:hover { border-color: var(--zwart); }
+button:focus-visible, .knop:focus-visible, input:focus-visible, textarea:focus-visible {
+  outline: 2px solid var(--geel); outline-offset: 2px;
+}
+button.primair { background: var(--geel); border-color: var(--geel); color: var(--zwart); }
+button.primair:hover { background: var(--geel-donker); border-color: var(--geel-donker); }
+button.donker { background: var(--zwart); border-color: var(--zwart); color: #fff; }
+button.donker:hover { background: var(--antraciet); }
 button.gevaar { color: var(--rood); }
-button.klein { padding: .25rem .5rem; font-size: .85rem; }
+button.klein, .knop.klein { padding: .28rem .55rem; font-size: .84rem; }
 button:disabled { opacity: .5; cursor: default; }
 
 input, textarea, select {
   font: inherit;
+  font-weight: 500;
   border: 1px solid var(--rand);
-  border-radius: 8px;
-  padding: .5rem .6rem;
+  border-radius: 6px;
+  padding: .55rem .65rem;
   width: 100%;
   background: #fff;
   color: inherit;
 }
+input:focus, textarea:focus { border-color: var(--zwart); outline: none; }
 textarea { resize: vertical; }
-label { display: block; font-size: .85rem; color: var(--grijs); margin: .6rem 0 .2rem; }
+label { display: block; font-size: .84rem; font-weight: 600; color: var(--grijs); margin: .7rem 0 .25rem; }
 
+/* Labeltje zoals op hevotec.nl: gele rand, gele tekst */
+.tag {
+  display: inline-block; font-size: .78rem; font-weight: 600; line-height: 1.2;
+  padding: .2rem .4rem; border: 1px solid var(--geel); border-radius: 4px; color: var(--geel);
+}
+.tag.op-licht { color: var(--zwart); background: var(--geel); }
+
+/* Gele kopbalk met logo */
 .balk {
-  background: var(--blauw);
-  color: #fff;
-  padding: .75rem 1rem;
+  background: var(--geel);
+  color: var(--zwart);
+  padding: .7rem 1rem;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -63,33 +98,68 @@ label { display: block; font-size: .85rem; color: var(--grijs); margin: .6rem 0 
   top: 0;
   z-index: 10;
 }
-.balk h1 { font-size: 1.15rem; margin-right: auto; }
-.balk button { background: rgba(255,255,255,.12); border-color: rgba(255,255,255,.25); color: #fff; }
-.balk button:hover { background: rgba(255,255,255,.22); }
+.balk .merk { display: flex; align-items: center; gap: .7rem; margin-right: auto; text-decoration: none; }
+.balk .merk img { height: 22px; width: auto; display: block; }
+.balk .merk span {
+  font-size: .95rem; font-weight: 600; padding-left: .7rem; border-left: 2px solid rgba(23, 25, 28, .25);
+}
+.balk h1 { font-size: 1.05rem; }
+.balk button { background: rgba(255, 255, 255, .55); border-color: transparent; color: var(--zwart); }
+.balk button:hover { background: #fff; border-color: transparent; }
+.balk button.donker { background: var(--zwart); color: #fff; }
+.balk button.donker:hover { background: var(--antraciet); }
 .balk input { color: var(--tekst); background: #fff; border-color: transparent; }
 
 .melding-toast {
   position: fixed; left: 50%; bottom: 1.25rem; transform: translateX(-50%);
-  background: var(--tekst); color: #fff; padding: .65rem 1rem; border-radius: 8px;
-  box-shadow: 0 4px 16px rgba(0,0,0,.2); z-index: 100; max-width: 90vw;
+  background: var(--zwart); color: #fff; padding: .7rem 1.1rem; border-radius: 6px;
+  border-left: 4px solid var(--geel);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, .25); z-index: 100; max-width: 90vw;
 }
 
 .mededeling {
-  background: var(--geel);
-  border: 1px solid #f0d98a;
+  background: var(--geel-licht);
+  border: 1px solid #f3dc7a;
+  border-left: 4px solid var(--geel);
   border-radius: var(--radius);
-  padding: .75rem 1rem;
+  padding: .8rem 1rem;
   white-space: pre-wrap;
 }
 
 dialog {
-  border: none; border-radius: 14px; padding: 0; width: min(560px, 94vw);
-  box-shadow: 0 10px 40px rgba(0,0,0,.25);
+  border: none; border-radius: 10px; padding: 0; width: min(560px, 94vw);
+  box-shadow: 0 16px 50px rgba(0, 0, 0, .3);
+  border-top: 5px solid var(--geel);
+  color: var(--tekst);
 }
-dialog::backdrop { background: rgba(20,30,40,.45); }
-dialog form, dialog .inhoud { padding: 1.1rem 1.25rem; }
-dialog .knoppen { display: flex; justify-content: flex-end; gap: .5rem; margin-top: 1rem; }
+dialog::backdrop { background: rgba(23, 25, 28, .55); }
+dialog form, dialog .inhoud { padding: 1.2rem 1.35rem; }
+dialog h2 { font-size: 1.35rem; margin-bottom: .2rem; }
+dialog .knoppen { display: flex; justify-content: flex-end; gap: .5rem; margin-top: 1.1rem; }
 .rij { display: grid; grid-template-columns: 110px 1fr; gap: .6rem; }
 
 .leeg { color: var(--grijs); font-style: italic; padding: .4rem 0; }
-.klein-grijs { font-size: .8rem; color: var(--grijs); }
+.klein-grijs { font-size: .8rem; color: var(--grijs); font-weight: 500; }
+
+/* Inlogscherm: foto van de werkplaats met donkere laag, zoals de hero op hevotec.nl */
+.login-scherm {
+  min-height: 100vh; min-height: 100dvh;
+  display: grid; place-items: center; padding: 1.5rem;
+  background:
+    linear-gradient(rgba(23, 25, 28, .72), rgba(23, 25, 28, .86)),
+    url('/img/magazijn.webp') center / cover no-repeat var(--zwart);
+}
+.login {
+  position: relative; width: min(380px, 100%);
+  background: #fff; border-radius: 10px; padding: 1.6rem 1.5rem 1.4rem;
+  border-top: 6px solid var(--geel); box-shadow: 0 20px 60px rgba(0, 0, 0, .35);
+}
+.login .logo { height: 26px; display: block; margin-bottom: 1.1rem; }
+.login h1 { font-size: 1.7rem; letter-spacing: -.02em; margin: .5rem 0 .2rem; }
+.login .ondertitel { color: var(--grijs); margin: 0 0 .4rem; font-size: .95rem; }
+.login .truck {
+  position: absolute; right: -9.5rem; bottom: -1.2rem; width: 230px; height: auto;
+  filter: drop-shadow(0 14px 18px rgba(0, 0, 0, .45)); pointer-events: none;
+}
+.fout { color: var(--rood); font-size: .9rem; min-height: 1.2em; margin: .4rem 0 0; }
+@media (max-width: 720px) { .login .truck { width: 120px; right: -.4rem; bottom: auto; top: -4.6rem; } }

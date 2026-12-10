@@ -45,18 +45,28 @@ async function laad() {
 
 function toon() {
   const { naam, klussen, mededeling, datum } = plan;
-  $('#titel').textContent = `${naam} · ${mooieDatum(datum)}`;
   document.title = `Dagplanning – ${naam}`;
+  const uur = Number(new Date().toLocaleTimeString('nl-NL', { hour: '2-digit', timeZone: 'Europe/Amsterdam' }).slice(0, 2));
+  const groet = dagOffset ? 'Morgen' : uur < 12 ? 'Goedemorgen' : uur < 18 ? 'Goedemiddag' : 'Goedenavond';
 
   const onderdelen = klussen.flatMap((k) => k.onderdelen.map((o) => ({ ...o, klus: k })));
   const ingeladen = onderdelen.filter((o) => o.ingeladen).length;
   const gedaan = klussen.filter((k) => k.gedaan).length;
 
+  const samenvatting = klussen.length
+    ? `${klussen.length} ${klussen.length === 1 ? 'klus' : 'klussen'}${onderdelen.length ? ` · ${onderdelen.length} ${onderdelen.length === 1 ? 'onderdeel' : 'onderdelen'} meenemen` : ''}`
+    : 'Geen klussen gepland';
+  $('#hero').innerHTML = `
+    <span class="tag">${esc(mooieDatum(datum))}</span>
+    <h1>${groet}${dagOffset ? '' : `, ${esc(naam)}`}</h1>
+    <p>${samenvatting}</p>
+    <img class="truck" src="/img/heftruck.webp" alt="" width="640" height="480">`;
+
   let html = '';
   if (mededeling) html += `<div class="mededeling">📢 ${esc(mededeling)}</div>`;
 
   if (!klussen.length) {
-    html += `<div class="kaart"><p class="leeg">Geen klussen gepland voor ${dagOffset ? 'morgen' : 'vandaag'}.</p></div>`;
+    html += `<div class="kaart rustig"><img src="/img/heftruck.webp" alt=""><p>Geen klussen gepland voor ${dagOffset ? 'morgen' : 'vandaag'}.</p></div>`;
   } else {
     if (onderdelen.length) {
       html += `<section class="kaart"><h2>📦 Inladen <span class="teller">${ingeladen}/${onderdelen.length}</span></h2>
@@ -69,7 +79,7 @@ function toon() {
       </section>`;
     }
 
-    html += `<h2 style="font-size:1rem;margin:.3rem .2rem 0">🔧 Klussen <span class="teller">${gedaan}/${klussen.length} gedaan</span></h2>`;
+    html += `<h2 class="sectie">🔧 Klussen <span class="teller">${gedaan}/${klussen.length} gedaan</span></h2>`;
     html += klussen.map((k) => `
       <section class="kaart klus ${k.gedaan ? 'klaar' : ''}">
         <div class="klus-kop">

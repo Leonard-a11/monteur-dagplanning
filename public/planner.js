@@ -88,13 +88,14 @@ function toon() {
   groei(med);
 
   if (!plan.monteurs.length) {
-    $('#raster').innerHTML = `<p class="leeg">Nog geen monteurs. Klik op <strong>👷 Monteurs</strong> om ze toe te voegen.</p>`;
+    $('#raster').innerHTML = `<div class="geen-monteurs"><img src="/img/heftruck.webp" alt=""><p>Nog geen monteurs. Klik op <strong>👷 Monteurs</strong> om ze toe te voegen.</p></div>`;
     return;
   }
 
   $('#raster').innerHTML = plan.monteurs.map((m) => `
     <section class="monteur" data-monteur="${m.id}">
       <header>
+        <span class="avatar" aria-hidden="true">${esc(m.naam.trim().charAt(0).toUpperCase())}</span>
         <h2>${esc(m.naam)}</h2>
         <span class="apparaat ${apparaten[m.id] ? 'aan' : ''}" title="Telefoons met meldingen aan">
           ${apparaten[m.id] ? `🔔 ${apparaten[m.id]}` : '🔕 geen melding'}

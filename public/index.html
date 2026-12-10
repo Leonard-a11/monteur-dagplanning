@@ -5,48 +5,76 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <link rel="icon" href="/icons/icon-192.png">
   <link rel="stylesheet" href="/styles.css">
-  <title>Planning – monteurs</title>
+  <meta name="theme-color" content="#fdc600">
+  <title>Dagplanning – Hevotec</title>
   <style>
-    main { padding: 1rem; max-width: 1500px; margin: 0 auto; }
+    main { padding: 1rem 1.25rem 2rem; max-width: 1500px; margin: 0 auto; }
     .datumnav { display: flex; align-items: center; gap: .35rem; }
-    .datumnav input { width: auto; padding: .35rem .5rem; }
-    .datumlabel { font-weight: 600; margin: 0 .5rem; min-width: 13ch; }
+    .datumnav input { width: auto; padding: .4rem .55rem; }
+
+    /* Hero met foto, zoals op hevotec.nl */
+    .hero {
+      position: relative; overflow: hidden; border-radius: var(--radius); color: #fff;
+      padding: 1.6rem 1.6rem 1.4rem; margin-bottom: 1rem; min-height: 150px;
+      display: flex; flex-direction: column; justify-content: flex-end; gap: .45rem;
+      background: linear-gradient(90deg, rgba(23,25,28,.88) 0%, rgba(23,25,28,.6) 55%, rgba(23,25,28,.2) 100%),
+                  url('/img/werkplaats.webp') center 60% / cover no-repeat var(--zwart);
+    }
+    .hero h2 { font-size: clamp(1.6rem, 3.2vw, 2.4rem); font-weight: 600; letter-spacing: -.02em; text-transform: none; }
+    .hero h2::first-letter { text-transform: uppercase; }
+    .hero p { margin: 0; color: rgba(255,255,255,.8); font-size: .92rem; }
+    .hero .tag { align-self: flex-start; }
+
     .acties { display: flex; flex-wrap: wrap; gap: .5rem; margin: 0 0 1rem; align-items: center; }
     .acties .spacer { flex: 1; }
-    #mededeling { min-height: 2.6rem; background: var(--geel); border-color: #f0d98a; margin-bottom: 1rem; }
+    #mededeling { min-height: 2.8rem; background: var(--geel-licht); border-color: #f3dc7a; border-left: 4px solid var(--geel); margin-bottom: 1.1rem; }
     .raster { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 1rem; align-items: start; }
-    .monteur { background: #fff; border: 1px solid var(--rand); border-radius: var(--radius); overflow: hidden; }
-    .monteur header { display: flex; align-items: center; gap: .5rem; padding: .6rem .8rem; background: var(--blauw-licht); border-bottom: 1px solid var(--rand); }
-    .monteur header h2 { font-size: 1.05rem; margin-right: auto; }
-    .monteur .lijst { padding: .25rem .8rem .6rem; }
-    .klus { padding: .6rem 0; border-top: 1px solid #eef1f4; display: grid; grid-template-columns: 1fr auto; gap: .4rem; }
+
+    .monteur { background: #fff; border-radius: var(--radius); overflow: hidden; box-shadow: var(--schaduw); }
+    .monteur header { display: flex; align-items: center; gap: .55rem; padding: .65rem .8rem; background: var(--zwart); color: #fff; }
+    .monteur header h2 { font-size: 1.05rem; margin-right: auto; font-weight: 600; }
+    .avatar {
+      width: 2rem; height: 2rem; flex: none; border-radius: 50%; display: grid; place-items: center;
+      background: var(--geel); color: var(--zwart); font-weight: 800; font-size: .95rem;
+    }
+    .monteur header button:not(.primair) { background: transparent; border-color: rgba(255,255,255,.25); color: #fff; }
+    .monteur header button:not(.primair):hover { border-color: #fff; }
+    .monteur .lijst { padding: .3rem .85rem .7rem; }
+    .klus { padding: .65rem 0 .65rem .7rem; border-top: 1px solid #efefea; display: grid; grid-template-columns: 1fr auto; gap: .4rem; position: relative; }
+    .klus::before { content: ''; position: absolute; left: 0; top: .75rem; bottom: .75rem; width: 3px; border-radius: 2px; background: var(--geel); }
+    .klus.gedaan::before { background: var(--groen); }
     .klus:first-child { border-top: none; }
-    .klus .kop { font-weight: 600; }
-    .klus .kop .tijd { color: var(--blauw); margin-right: .35rem; }
+    .klus .kop { font-weight: 700; }
+    .klus .kop .tijd {
+      display: inline-block; background: var(--zwart); color: var(--geel); font-size: .8rem; font-weight: 700;
+      padding: .05rem .35rem; border-radius: 4px; margin-right: .45rem; vertical-align: 1px;
+    }
     .klus .adres, .klus .omschrijving { font-size: .9rem; color: var(--grijs); white-space: pre-wrap; }
-    .klus ul { margin: .3rem 0 0; padding-left: 1.1rem; font-size: .88rem; }
+    .klus ul { margin: .35rem 0 0; padding-left: 1.1rem; font-size: .88rem; }
+    .klus li::marker { color: var(--geel-donker); }
     .klus li.ingeladen::marker { content: "✓ "; color: var(--groen); }
-    .klus.gedaan .kop::after { content: " ✓ gedaan"; color: var(--groen); font-weight: 400; font-size: .85rem; }
+    .klus.gedaan .kop::after { content: " ✓ gedaan"; color: var(--groen); font-weight: 600; font-size: .85rem; }
     .klus .bediening { display: flex; flex-direction: column; gap: .2rem; opacity: .35; transition: opacity .15s; }
     .klus:hover .bediening, .klus:focus-within .bediening { opacity: 1; }
     .bediening button { padding: .1rem .4rem; font-size: .8rem; }
-    .apparaat { font-size: .75rem; padding: .1rem .45rem; border-radius: 99px; background: #fff; border: 1px solid var(--rand); color: var(--grijs); }
-    .apparaat.aan { color: var(--groen); border-color: #a5d6a7; }
+    .monteur .leeg { display: flex; align-items: center; gap: .6rem; }
+    .monteur .leeg::before { content: ''; width: 42px; height: 32px; flex: none; background: url('/img/heftruck.webp') center / contain no-repeat; opacity: .45; filter: grayscale(1); }
+    .apparaat { font-size: .74rem; font-weight: 600; padding: .12rem .5rem; border-radius: 99px; background: rgba(255,255,255,.1); color: rgba(255,255,255,.75); white-space: nowrap; }
+    .apparaat.aan { background: var(--geel); color: var(--zwart); }
     .menu { position: relative; }
-    .menu-lijst { position: absolute; right: 0; top: 110%; background: #fff; border: 1px solid var(--rand); border-radius: 8px; box-shadow: 0 6px 20px rgba(0,0,0,.12); display: grid; min-width: 220px; z-index: 5; padding: .3rem; }
-    .menu-lijst button { border: none; justify-content: flex-start; }
-    .menu-lijst button:hover { background: var(--blauw-licht); }
-
-    /* Login */
-    .login { max-width: 340px; margin: 12vh auto; background: #fff; padding: 1.5rem; border-radius: 14px; border: 1px solid var(--rand); }
-    .login h1 { font-size: 1.3rem; margin-bottom: .5rem; }
-    .fout { color: var(--rood); font-size: .9rem; min-height: 1.2em; margin: .4rem 0 0; }
+    .menu-lijst { position: absolute; right: 0; top: 115%; background: #fff; border-radius: 8px; box-shadow: 0 10px 30px rgba(0,0,0,.18); display: grid; min-width: 230px; z-index: 5; padding: .3rem; }
+    .monteur header .menu-lijst button { border: none; justify-content: flex-start; color: var(--tekst); background: #fff; }
+    .monteur header .menu-lijst button:hover { background: var(--geel-licht); }
+    .geen-monteurs { background: #fff; border-radius: var(--radius); padding: 1.5rem; display: flex; align-items: center; gap: 1.2rem; box-shadow: var(--schaduw); }
+    .geen-monteurs img { width: 140px; height: auto; }
 
     /* Monteurs beheren */
-    .beheer-rij { display: grid; grid-template-columns: 1fr auto; gap: .4rem; padding: .7rem 0; border-top: 1px solid #eef1f4; }
+    .beheer-rij { display: grid; grid-template-columns: 1fr auto; gap: .4rem; padding: .8rem 0; border-top: 1px solid #efefea; }
     .beheer-rij .link { font-size: .78rem; color: var(--grijs); word-break: break-all; }
-    .beheer-rij .knoppen-rij { display: flex; flex-wrap: wrap; gap: .3rem; margin-top: .35rem; }
+    .beheer-rij .knoppen-rij { display: flex; flex-wrap: wrap; gap: .3rem; margin-top: .4rem; }
     .beheer-rij.inactief { opacity: .55; }
+    .beheer-rij .apparaat { background: var(--creme); color: var(--grijs); margin-left: .3rem; }
+    .beheer-rij .apparaat.aan { background: var(--geel); color: var(--zwart); }
     #monteurs-dialoog { width: min(680px, 94vw); }
     #monteurs-dialoog .lijst { max-height: 60vh; overflow: auto; }
 
@@ -55,30 +83,41 @@
     @media print {
       @page { size: A4; margin: 12mm; }
       body { background: #fff; font-size: 10.5pt; }
-      .balk, .acties, .bediening, .monteur header .menu, .apparaat, #mededeling-label, .geen-print { display: none !important; }
+      .balk, .hero, .acties, .bediening, .monteur header .menu, .apparaat, #mededeling-label, .geen-print { display: none !important; }
       main { padding: 0; }
-      .print-kop { display: block; margin-bottom: 4mm; }
+      .print-kop { display: flex; align-items: center; justify-content: space-between; margin-bottom: 4mm; padding-bottom: 2mm; border-bottom: 3px solid var(--geel); }
+      .print-kop img { height: 16px; }
       #mededeling { border: 1px solid #999; background: #fff; resize: none; }
       .raster { grid-template-columns: 1fr 1fr; gap: 4mm; }
-      .monteur { break-inside: avoid; border-color: #999; }
-      .monteur header { background: #eee; }
+      .monteur { break-inside: avoid; box-shadow: none; border: 1px solid #999; }
+      .monteur header { background: #eee; color: #000; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+      .avatar { display: none; }
+      .klus::before { display: none; }
+      .klus { padding-left: 0; }
+      .klus .kop .tijd { background: none; color: #000; padding: 0; }
     }
   </style>
 </head>
 <body>
-  <section class="login" id="login" hidden>
-    <h1>Planning monteurs</h1>
-    <form id="login-form">
-      <label for="wachtwoord">Wachtwoord</label>
-      <input type="password" id="wachtwoord" autocomplete="current-password" required autofocus>
-      <p class="fout" id="login-fout"></p>
-      <button class="primair" style="width:100%;justify-content:center;margin-top:.4rem">Inloggen</button>
-    </form>
-  </section>
+  <div class="login-scherm" id="login" hidden>
+    <section class="login">
+      <img class="truck" src="/img/heftruck.webp" alt="" width="640" height="480">
+      <img class="logo" src="/img/hevotec.svg" alt="Hevotec" width="160" height="29">
+      <span class="tag op-licht">Intern</span>
+      <h1>Dagplanning monteurs</h1>
+      <p class="ondertitel">Log in om de planning te maken.</p>
+      <form id="login-form">
+        <label for="wachtwoord">Wachtwoord</label>
+        <input type="password" id="wachtwoord" autocomplete="current-password" required autofocus>
+        <p class="fout" id="login-fout"></p>
+        <button class="donker" style="width:100%;justify-content:center;margin-top:.4rem;padding:.7rem">Inloggen</button>
+      </form>
+    </section>
+  </div>
 
   <div id="planner" hidden>
     <header class="balk">
-      <h1>Planning monteurs</h1>
+      <a class="merk" href="/"><img src="/img/hevotec.svg" alt="Hevotec" width="160" height="29"><span>Dagplanning</span></a>
       <div class="datumnav">
         <button id="vorige" aria-label="Vorige dag">◀</button>
         <input type="date" id="datum">
@@ -87,17 +126,20 @@
         <button id="morgen">Morgen</button>
       </div>
       <button id="beheer">👷 Monteurs</button>
-      <button id="uitloggen">Uitloggen</button>
+      <button id="uitloggen" class="donker">Uitloggen</button>
     </header>
 
     <main>
-      <div class="print-kop"><h2 id="print-titel"></h2></div>
+      <div class="print-kop"><h2 id="print-titel"></h2><img src="/img/hevotec.svg" alt="Hevotec"></div>
+      <section class="hero">
+        <span class="tag">Dagplanning monteurs</span>
+        <h2 id="datumlabel"></h2>
+        <p id="melding-info"></p>
+      </section>
       <div class="acties">
-        <strong class="datumlabel" id="datumlabel"></strong>
         <button id="kopieer">📋 Kopieer van vorige werkdag</button>
         <span class="spacer"></span>
-        <span class="klein-grijs" id="melding-info"></span>
-        <button id="stuur">🔔 Melding nu sturen</button>
+        <button id="stuur" class="primair">🔔 Melding nu sturen</button>
         <button id="print">🖨️ Afdrukken</button>
       </div>
       <label for="mededeling" id="mededeling-label">📢 Mededeling voor iedereen (komt bovenaan bij elke monteur)</label>
