@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#1f4e79">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Dagplanning">
+  <link rel="apple-touch-icon" href="/icons/icon-192.png">
+  <link rel="icon" href="/icons/icon-192.png">
+  <link rel="manifest" id="manifest">
+  <link rel="stylesheet" href="/styles.css">
+  <title>Dagplanning</title>
+  <style>
+    body { padding-bottom: 2rem; }
+    .balk { padding-top: max(.75rem, env(safe-area-inset-top)); }
+    .balk h1 { font-size: 1.05rem; }
+    main { max-width: 640px; margin: 0 auto; padding: .9rem; display: grid; gap: .9rem; }
+    .dagkeuze { display: flex; gap: .4rem; }
+    .dagkeuze button { flex: 1; justify-content: center; }
+    .dagkeuze button[aria-pressed="true"] { background: var(--blauw); color: #fff; border-color: var(--blauw); }
+    .kaart { background: #fff; border: 1px solid var(--rand); border-radius: var(--radius); padding: .9rem 1rem; }
+    .kaart h2 { font-size: 1rem; margin-bottom: .5rem; display: flex; justify-content: space-between; align-items: baseline; }
+    .vink { display: flex; gap: .7rem; align-items: flex-start; padding: .55rem 0; border-top: 1px solid #eef1f4; cursor: pointer; }
+    .vink:first-of-type { border-top: none; }
+    .vink input { width: 1.5rem; height: 1.5rem; flex: none; margin: 0; accent-color: var(--groen); }
+    .vink.klaar .wat { text-decoration: line-through; color: var(--grijs); }
+    .vink .waar { font-size: .8rem; color: var(--grijs); }
+    .klus { border-left: 5px solid var(--blauw); }
+    .klus.klaar { border-left-color: var(--groen); background: var(--groen-licht); }
+    .klus-kop { display: flex; gap: .7rem; align-items: flex-start; }
+    .klus-kop input { width: 1.6rem; height: 1.6rem; margin: .1rem 0 0; flex: none; accent-color: var(--groen); }
+    .klus .tijd { font-weight: 700; color: var(--blauw); }
+    .klus .klant { font-weight: 600; font-size: 1.05rem; }
+    .klus .adres { display: inline-block; margin-top: .25rem; color: var(--blauw); }
+    .klus .omschrijving { margin-top: .4rem; white-space: pre-wrap; }
+    .klus ul { margin: .5rem 0 0; padding-left: 1.2rem; font-size: .9rem; }
+    .klus li.ingeladen { color: var(--grijs); }
+    .klus li.ingeladen::marker { content: "✓  "; color: var(--groen); }
+    .push { background: var(--blauw-licht); border-color: #c5d8ec; }
+    .push p { margin: .3rem 0 .6rem; font-size: .9rem; }
+    .teller { font-size: .8rem; font-weight: 400; color: var(--grijs); }
+    .fout { color: var(--rood); text-align: center; padding: 2rem 1rem; }
+  </style>
+</head>
+<body>
+  <header class="balk">
+    <h1 id="titel">Dagplanning</h1>
+    <button id="vernieuw" aria-label="Vernieuwen">⟳</button>
+  </header>
+
+  <main id="app">
+    <div class="dagkeuze">
+      <button data-dag="0" aria-pressed="true">Vandaag</button>
+      <button data-dag="1" aria-pressed="false">Morgen</button>
+    </div>
+
+    <section class="kaart push" id="push-blok" hidden>
+      <strong>🔔 Ochtendmelding aanzetten</strong>
+      <p id="push-uitleg"></p>
+      <button class="primair" id="push-aan">Meldingen aanzetten</button>
+    </section>
+
+    <div id="inhoud"><p class="leeg">Laden…</p></div>
+  </main>
+
+  <script src="/monteur.js" type="module"></script>
+</body>
+</html>

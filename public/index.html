@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link rel="icon" href="/icons/icon-192.png">
+  <link rel="stylesheet" href="/styles.css">
+  <title>Planning – monteurs</title>
+  <style>
+    main { padding: 1rem; max-width: 1500px; margin: 0 auto; }
+    .datumnav { display: flex; align-items: center; gap: .35rem; }
+    .datumnav input { width: auto; padding: .35rem .5rem; }
+    .datumlabel { font-weight: 600; margin: 0 .5rem; min-width: 13ch; }
+    .acties { display: flex; flex-wrap: wrap; gap: .5rem; margin: 0 0 1rem; align-items: center; }
+    .acties .spacer { flex: 1; }
+    #mededeling { min-height: 2.6rem; background: var(--geel); border-color: #f0d98a; margin-bottom: 1rem; }
+    .raster { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 1rem; align-items: start; }
+    .monteur { background: #fff; border: 1px solid var(--rand); border-radius: var(--radius); overflow: hidden; }
+    .monteur header { display: flex; align-items: center; gap: .5rem; padding: .6rem .8rem; background: var(--blauw-licht); border-bottom: 1px solid var(--rand); }
+    .monteur header h2 { font-size: 1.05rem; margin-right: auto; }
+    .monteur .lijst { padding: .25rem .8rem .6rem; }
+    .klus { padding: .6rem 0; border-top: 1px solid #eef1f4; display: grid; grid-template-columns: 1fr auto; gap: .4rem; }
+    .klus:first-child { border-top: none; }
+    .klus .kop { font-weight: 600; }
+    .klus .kop .tijd { color: var(--blauw); margin-right: .35rem; }
+    .klus .adres, .klus .omschrijving { font-size: .9rem; color: var(--grijs); white-space: pre-wrap; }
+    .klus ul { margin: .3rem 0 0; padding-left: 1.1rem; font-size: .88rem; }
+    .klus li.ingeladen::marker { content: "✓ "; color: var(--groen); }
+    .klus.gedaan .kop::after { content: " ✓ gedaan"; color: var(--groen); font-weight: 400; font-size: .85rem; }
+    .klus .bediening { display: flex; flex-direction: column; gap: .2rem; opacity: .35; transition: opacity .15s; }
+    .klus:hover .bediening, .klus:focus-within .bediening { opacity: 1; }
+    .bediening button { padding: .1rem .4rem; font-size: .8rem; }
+    .apparaat { font-size: .75rem; padding: .1rem .45rem; border-radius: 99px; background: #fff; border: 1px solid var(--rand); color: var(--grijs); }
+    .apparaat.aan { color: var(--groen); border-color: #a5d6a7; }
+    .menu { position: relative; }
+    .menu-lijst { position: absolute; right: 0; top: 110%; background: #fff; border: 1px solid var(--rand); border-radius: 8px; box-shadow: 0 6px 20px rgba(0,0,0,.12); display: grid; min-width: 220px; z-index: 5; padding: .3rem; }
+    .menu-lijst button { border: none; justify-content: flex-start; }
+    .menu-lijst button:hover { background: var(--blauw-licht); }
+
+    /* Login */
+    .login { max-width: 340px; margin: 12vh auto; background: #fff; padding: 1.5rem; border-radius: 14px; border: 1px solid var(--rand); }
+    .login h1 { font-size: 1.3rem; margin-bottom: .5rem; }
+    .fout { color: var(--rood); font-size: .9rem; min-height: 1.2em; margin: .4rem 0 0; }
+
+    /* Monteurs beheren */
+    .beheer-rij { display: grid; grid-template-columns: 1fr auto; gap: .4rem; padding: .7rem 0; border-top: 1px solid #eef1f4; }
+    .beheer-rij .link { font-size: .78rem; color: var(--grijs); word-break: break-all; }
+    .beheer-rij .knoppen-rij { display: flex; flex-wrap: wrap; gap: .3rem; margin-top: .35rem; }
+    .beheer-rij.inactief { opacity: .55; }
+    #monteurs-dialoog { width: min(680px, 94vw); }
+    #monteurs-dialoog .lijst { max-height: 60vh; overflow: auto; }
+
+    /* Afdrukken: één overzicht zoals het oude A4'tje */
+    .print-kop { display: none; }
+    @media print {
+      @page { size: A4; margin: 12mm; }
+      body { background: #fff; font-size: 10.5pt; }
+      .balk, .acties, .bediening, .monteur header .menu, .apparaat, #mededeling-label, .geen-print { display: none !important; }
+      main { padding: 0; }
+      .print-kop { display: block; margin-bottom: 4mm; }
+      #mededeling { border: 1px solid #999; background: #fff; resize: none; }
+      .raster { grid-template-columns: 1fr 1fr; gap: 4mm; }
+      .monteur { break-inside: avoid; border-color: #999; }
+      .monteur header { background: #eee; }
+    }
+  </style>
+</head>
+<body>
+  <section class="login" id="login" hidden>
+    <h1>Planning monteurs</h1>
+    <form id="login-form">
+      <label for="wachtwoord">Wachtwoord</label>
+      <input type="password" id="wachtwoord" autocomplete="current-password" required autofocus>
+      <p class="fout" id="login-fout"></p>
+      <button class="primair" style="width:100%;justify-content:center;margin-top:.4rem">Inloggen</button>
+    </form>
+  </section>
+
+  <div id="planner" hidden>
+    <header class="balk">
+      <h1>Planning monteurs</h1>
+      <div class="datumnav">
+        <button id="vorige" aria-label="Vorige dag">◀</button>
+        <input type="date" id="datum">
+        <button id="volgende" aria-label="Volgende dag">▶</button>
+        <button id="vandaag">Vandaag</button>
+        <button id="morgen">Morgen</button>
+      </div>
+      <button id="beheer">👷 Monteurs</button>
+      <button id="uitloggen">Uitloggen</button>
+    </header>
+
+    <main>
+      <div class="print-kop"><h2 id="print-titel"></h2></div>
+      <div class="acties">
+        <strong class="datumlabel" id="datumlabel"></strong>
+        <button id="kopieer">📋 Kopieer van vorige werkdag</button>
+        <span class="spacer"></span>
+        <span class="klein-grijs" id="melding-info"></span>
+        <button id="stuur">🔔 Melding nu sturen</button>
+        <button id="print">🖨️ Afdrukken</button>
+      </div>
+      <label for="mededeling" id="mededeling-label">📢 Mededeling voor iedereen (komt bovenaan bij elke monteur)</label>
+      <textarea id="mededeling" rows="1" placeholder="Bijv. 'Vrijdag om 15:00 toolbox-meeting in de werkplaats'"></textarea>
+      <div class="raster" id="raster"></div>
+    </main>
+  </div>
+
+  <!-- Klus bewerken -->
+  <dialog id="klus-dialoog">
+    <form method="dialog" id="klus-form">
+      <h2 id="klus-titel">Klus</h2>
+      <div class="rij">
+        <div><label for="k-tijd">Tijd</label><input id="k-tijd" placeholder="08:30"></div>
+        <div><label for="k-klant">Klant</label><input id="k-klant" placeholder="Naam klant / bedrijf"></div>
+      </div>
+      <label for="k-adres">Adres</label>
+      <input id="k-adres" placeholder="Straat 1, Plaats">
+      <label for="k-omschrijving">Werkzaamheden / opmerkingen</label>
+      <textarea id="k-omschrijving" rows="3"></textarea>
+      <label for="k-onderdelen">Onderdelen meenemen <span class="klein-grijs">(één per regel, bijv. "2x filter F7")</span></label>
+      <textarea id="k-onderdelen" rows="4" placeholder="2x filter F7&#10;1x V-snaar SPA 1250&#10;kitspuit"></textarea>
+      <div class="knoppen">
+        <button value="annuleer" formnovalidate>Annuleren</button>
+        <button value="opslaan" class="primair">Opslaan</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Monteurs beheren -->
+  <dialog id="monteurs-dialoog">
+    <div class="inhoud">
+      <h2>Monteurs</h2>
+      <p class="klein-grijs">Elke monteur heeft een persoonlijke link. Stuur die via WhatsApp of mail. De monteur opent hem op de telefoon, zet hem op het beginscherm en zet meldingen aan.</p>
+      <form id="nieuwe-monteur" style="display:flex;gap:.5rem;margin:.8rem 0">
+        <input id="nieuwe-naam" placeholder="Naam nieuwe monteur" required>
+        <button class="primair">Toevoegen</button>
+      </form>
+      <div class="lijst" id="monteurs-lijst"></div>
+      <div class="knoppen"><button id="beheer-sluit">Sluiten</button></div>
+    </div>
+  </dialog>
+
+  <script src="/planner.js" type="module"></script>
+</body>
+</html>
