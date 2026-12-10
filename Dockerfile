@@ -6,6 +6,7 @@ ENV NODE_ENV=production \
     TZ=Europe/Amsterdam
 COPY package*.json ./
 RUN npm ci --omit=dev && npm cache clean --force
+COPY app.cjs ./
 COPY src ./src
 COPY public ./public
 VOLUME /data

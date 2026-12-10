@@ -271,7 +271,15 @@ $('#datum').addEventListener('change', (e) => e.target.value && zetDatum(e.targe
 
 // ---------- Monteurs beheren ----------
 const beheer = $('#monteurs-dialoog');
-$('#beheer').addEventListener('click', async () => { await toonMonteurs(); beheer.showModal(); });
+$('#beheer').addEventListener('click', async () => {
+  await toonMonteurs();
+  $('#cron-url').value = (await api('/cron-url')).url;
+  beheer.showModal();
+});
+$('#cron-kopieer').addEventListener('click', async () => {
+  await navigator.clipboard.writeText($('#cron-url').value);
+  toast('URL gekopieerd');
+});
 $('#beheer-sluit').addEventListener('click', () => beheer.close());
 beheer.addEventListener('close', () => laad());
 

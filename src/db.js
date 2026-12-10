@@ -1,12 +1,14 @@
-import Database from 'better-sqlite3';
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
+import { fileURLToPath } from 'node:url';
+import { openDatabase } from './sqlite.js';
 
-const dataDir = process.env.DATA_DIR || path.resolve('data');
+export const appMap = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const dataDir = process.env.DATA_DIR || path.join(appMap, 'data');
 fs.mkdirSync(dataDir, { recursive: true });
 
-export const db = new Database(path.join(dataDir, 'planning.db'));
+export const db = await openDatabase(path.join(dataDir, 'planning.db'));
 db.pragma('journal_mode = WAL');
 db.pragma('foreign_keys = ON');
 

@@ -72,3 +72,15 @@ export async function verstuurDagmeldingen(datum = vandaag(), { monteurId = null
   }
   return resultaat;
 }
+
+/** De dagelijkse ochtendmelding: hooguit één keer per dag (ook als zowel de interne
+ *  planner als een externe cron-aanroep afgaat). */
+export async function verstuurOchtendmelding() {
+  const datum = vandaag();
+  const claim = db.prepare(`
+    INSERT INTO instellingen (sleutel, waarde) VALUES ('laatste_ochtendmelding', ?)
+    ON CONFLICT(sleutel) DO UPDATE SET waarde = excluded.waarde WHERE waarde <> excluded.waarde
+  `).run(datum);
+  if (!claim.changes) return { datum, overgeslagen: 'vandaag al verstuurd' };
+  return { datum, resultaat: await verstuurDagmeldingen(datum) };
+}

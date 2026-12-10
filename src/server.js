@@ -2,13 +2,13 @@ import express from 'express';
 import crypto from 'node:crypto';
 import path from 'node:path';
 import cron from 'node-cron';
-import { db, instelling, nieuwToken, dagplanning, slaKlusOp, kopieerDag } from './db.js';
-import { vapidPublicKey, verstuurDagmeldingen, vandaag, TIJDZONE } from './push.js';
+import { db, appMap, instelling, nieuwToken, dagplanning, slaKlusOp, kopieerDag } from './db.js';
+import { vapidPublicKey, verstuurDagmeldingen, verstuurOchtendmelding, vandaag, TIJDZONE } from './push.js';
 
 const PORT = Number(process.env.PORT) || 3000;
 const MELDING_TIJD = process.env.MELDING_TIJD || '08:00';
 const MELDING_DAGEN = process.env.MELDING_DAGEN || '1-5'; // cron-notatie: ma t/m vr
-const publicDir = path.resolve('public');
+const publicDir = path.join(appMap, 'public');
 
 // ---------- Planner-wachtwoord en sessies ----------
 let wachtwoord = process.env.PLANNER_WACHTWOORD;
@@ -175,6 +175,19 @@ app.post('/api/melding', alleenPlanner, async (req, res) => {
   res.json({ resultaat: await verstuurDagmeldingen(datum, { monteurId: monteur_id, gewijzigd: true }) });
 });
 
+// ---------- Ochtendmelding via externe planner (bv. Plesk "Geplande taak") ----------
+// Aanroepen met https://<domein>/api/cron/ochtendmelding?sleutel=<CRON_SLEUTEL>
+// Verstuurt hooguit één keer per dag, dus veilig naast de interne planner.
+const cronSleutel = process.env.CRON_SLEUTEL || instelling('cron_sleutel', () => crypto.randomBytes(18).toString('base64url'));
+app.get('/api/cron/ochtendmelding', async (req, res) => {
+  if (!gelijk(req.query.sleutel || '', cronSleutel)) return res.status(403).json({ fout: 'Onjuiste sleutel' });
+  res.json(await verstuurOchtendmelding());
+});
+
+app.get('/api/cron-url', alleenPlanner, (req, res) =>
+  res.json({ url: `${req.protocol}://${req.get('host')}/api/cron/ochtendmelding?sleutel=${cronSleutel}` })
+);
+
 // ---------- Monteur (via persoonlijke link) ----------
 const monteurRouter = express.Router({ mergeParams: true });
 monteurRouter.use((req, res, next) => {
@@ -260,13 +273,12 @@ app.use('/api', (req, res) => res.status(404).json({ fout: 'Niet gevonden' }));
 const [uur, minuut] = MELDING_TIJD.split(':').map(Number);
 cron.schedule(`${minuut} ${uur} * * ${MELDING_DAGEN}`, async () => {
   try {
-    const r = await verstuurDagmeldingen(vandaag());
-    console.log(`[${new Date().toISOString()}] Ochtendmelding verstuurd:`, r);
+    console.log(`[${new Date().toISOString()}] Ochtendmelding:`, await verstuurOchtendmelding());
   } catch (err) {
     console.error('Ochtendmelding mislukt:', err);
   }
 }, { timezone: TIJDZONE });
 
 app.listen(PORT, () => {
-  console.log(`Dagplanning draait op http://localhost:${PORT} (melding ${MELDING_TIJD}, dagen ${MELDING_DAGEN}, ${TIJDZONE})`);
+  console.log(`Dagplanning draait op poort ${PORT} (melding ${MELDING_TIJD}, dagen ${MELDING_DAGEN}, ${TIJDZONE}, ${db.motor})`);
 });

@@ -137,6 +137,11 @@
         <button class="primair">Toevoegen</button>
       </form>
       <div class="lijst" id="monteurs-lijst"></div>
+      <details style="margin-top:1rem">
+        <summary class="klein-grijs">⚙️ Instelling voor de ochtendmelding (Plesk)</summary>
+        <p class="klein-grijs">Maak in Plesk een <em>Geplande taak</em> van het type <strong>URL ophalen</strong>, op werkdagen om 08:00, met deze URL. Houd hem geheim.</p>
+        <div style="display:flex;gap:.5rem"><input id="cron-url" readonly><button class="klein" id="cron-kopieer">Kopieer</button></div>
+      </details>
       <div class="knoppen"><button id="beheer-sluit">Sluiten</button></div>
     </div>
   </dialog>
