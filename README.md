@@ -62,4 +62,6 @@ De sleutels voor pushmeldingen (VAPID) worden bij de eerste start automatisch aa
 - `php/db.php`: SQLite (PDO) en het datamodel: monteurs, klussen, onderdelen, mededelingen en push-abonnementen
 - `php/push.php`: Web Push (VAPID + aes128gcm) in pure PHP met openssl; verlopen abonnementen worden automatisch opgeruimd
 - `data/`: database en instellingen (niet in Git)
+- Huisstijl: kleuren, logo en foto's komen van hevotec.nl; lettertype Hanken Grotesk (open source, OFL)
+- Cache: de webserver laat CSS en JS een week cachen. Verhoog bij een wijziging het `?v=…` achter `styles.css`, `planner.js` en `monteur.js` in `index.html` en `monteur.html`
 - `scripts/maak-iconen.mjs`: genereert de app-iconen opnieuw
