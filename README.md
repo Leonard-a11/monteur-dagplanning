@@ -7,19 +7,24 @@ Vervangt het dagelijkse A4'tje uit Excel/PowerPoint. De planner vult per dag per
 ## Wat zit erin
 
 **Voor de planner** (`/`, met wachtwoord):
-- Per dag een overzicht van alle monteurs met hun klussen: tijd, klant, adres, werkzaamheden en onderdelen.
+- Per dag een overzicht van alle monteurs met hun klussen: tijd, klant, adres, telefoon, werkbonnummer, werkzaamheden en onderdelen.
 - Onderdelen typ je als losse regels, bijv. `2x filter F7` of `10m koperbuis 15mm`.
+- **Bekende klanten aanvullen**: typ de klantnaam, en adres en telefoon worden uit eerdere klussen ingevuld.
+- **Klus verplaatsen** naar een andere monteur of dag (in het klusformulier). Klussen staan automatisch op tijd; anders gebruik je *⋯ → Sorteer op tijd*.
+- **Afwezig melden** (vrij, ziek, cursus) per monteur per dag via *⋯*. Die monteur krijgt dan geen melding.
+- **Terugmeldingen** van monteurs (💬, bijv. "klant niet thuis") zie je direct bij de klus.
 - **Kopieer van vorige werkdag**, voor iedereen of per monteur.
 - **Mededeling voor iedereen**, bijv. "vrijdag toolbox om 15:00".
 - **Melding nu sturen** na een wijziging tijdens de dag.
-- **Afdrukken**: hetzelfde overzicht als het oude A4'tje.
+- **🖨️ Afdrukken → Totaaloverzicht**: een afdrukpagina (ook op te slaan als PDF) met alle monteurs en hun klussen, gevolgd door de picklijst voor het magazijn. Afdrukken doe je 's ochtends, of aan het eind van de dag voor morgen (eerst op *Morgen* klikken). Er zijn ook losse indelingen: *alleen overzicht*, *per monteur een pagina* (om mee te geven, met afvinkvakjes) en *alleen picklijst*. Via *⋯* druk je één monteur af.
 - Je ziet wat monteurs hebben afgevinkt en wie de meldingen aan heeft staan (🔔/🔕).
 - **👷 Monteurs**: monteurs toevoegen, de persoonlijke link kopiëren of via WhatsApp sturen, inactief maken of een nieuwe link maken.
 
 **Voor de monteur** (persoonlijke link `/m/…`, geen wachtwoord nodig):
 - Planning van **vandaag** en **morgen**.
 - **Inladen**: een afvinklijst met alle onderdelen van de dag.
-- Klussen afvinken als ze gedaan zijn; het adres opent direct de navigatie.
+- Klussen afvinken als ze gedaan zijn; het adres opent direct de navigatie en het telefoonnummer belt direct.
+- **💬 Opmerking voor de planning** per klus, bijv. "onderdeel te kort".
 - Werkt als app op het beginscherm en toont zonder bereik de laatst geladen planning.
 
 ## Monteur aanmelden (eenmalig)
@@ -60,6 +65,7 @@ De sleutels voor pushmeldingen (VAPID) worden bij de eerste start automatisch aa
 - `public/`: de webmap. Planner (`index.html`, `planner.js`), monteur-app (`monteur.html`, `monteur.js`), service worker (`sw.js`), zonder build-stap. `.htaccess` stuurt `/api/…` naar `api.php` en `/m/<token>` naar de monteur-app.
 - `php/app.php`: de API, login van de planner (ondertekende cookie) en de cron-URL
 - `php/db.php`: SQLite (PDO) en het datamodel: monteurs, klussen, onderdelen, mededelingen en push-abonnementen
+- `php/afdruk.php`: afdrukken (totaaloverzicht, per monteur, picklijst) als printklare pagina; via *Opslaan als PDF* in het afdrukvenster maak je er een PDF van
 - `php/push.php`: Web Push (VAPID + aes128gcm) in pure PHP met openssl; verlopen abonnementen worden automatisch opgeruimd
 - `data/`: database en instellingen (niet in Git)
 - Huisstijl: kleuren, logo en foto's komen van hevotec.nl; lettertype Hanken Grotesk (open source, OFL)

@@ -160,6 +160,9 @@ function verstuurDagmeldingen(string $datum, ?int $monteurId = null, bool $gewij
     $plan = dagplanning($datum, $monteurId);
     $resultaat = [];
     foreach ($plan['monteurs'] as $m) {
+        if ($m['afwezig']) {
+            continue; // vrij/ziek: geen melding
+        }
         if (!$m['klussen'] && !$plan['mededeling']) {
             continue;
         }

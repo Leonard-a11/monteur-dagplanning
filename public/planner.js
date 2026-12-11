@@ -93,10 +93,11 @@ function toon() {
   }
 
   $('#raster').innerHTML = plan.monteurs.map((m) => `
-    <section class="monteur" data-monteur="${m.id}">
+    <section class="monteur ${m.afwezig ? 'is-afwezig' : ''}" data-monteur="${m.id}">
       <header>
         <span class="avatar" aria-hidden="true">${esc(m.naam.trim().charAt(0).toUpperCase())}</span>
         <h2>${esc(m.naam)}</h2>
+        ${m.afwezig ? `<span class="afwezig-label">${esc(m.afwezig)}</span>` : ''}
         <span class="apparaat ${apparaten[m.id] ? 'aan' : ''}" title="Telefoons met meldingen aan">
           ${apparaten[m.id] ? `🔔 ${apparaten[m.id]}` : '🔕 geen melding'}
         </span>
@@ -105,7 +106,10 @@ function toon() {
           <button class="klein" data-actie="menu" aria-label="Meer">⋯</button>
           <div class="menu-lijst" hidden>
             <button data-actie="kopieer-monteur">📋 Kopieer van ${esc(mooi(vorigeWerkdag(datum), { weekday: 'long' }))}</button>
+            <button data-actie="sorteer">⏱ Sorteer op tijd</button>
             <button data-actie="melding-monteur">🔔 Melding nu sturen</button>
+            <button data-actie="afwezig">${m.afwezig ? '✅ Weer aanwezig' : '🌴 Afwezig melden (vrij/ziek)'}</button>
+            <button data-actie="pdf-monteur">🖨️ Afdruk van ${esc(m.naam)}</button>
           </div>
         </div>
       </header>
@@ -115,8 +119,10 @@ function toon() {
             <div>
               <div class="kop">${k.tijd ? `<span class="tijd">${esc(k.tijd)}</span>` : ''}${esc(k.klant || k.adres || 'Klus')}</div>
               ${k.klant && k.adres ? `<div class="adres">📍 ${esc(k.adres)}</div>` : ''}
+              ${k.telefoon || k.werkbon ? `<div class="extra">${k.telefoon ? `📞 <a href="tel:${esc(k.telefoon)}">${esc(k.telefoon)}</a>` : ''}${k.telefoon && k.werkbon ? ' · ' : ''}${k.werkbon ? `Werkbon ${esc(k.werkbon)}` : ''}</div>` : ''}
               ${k.omschrijving ? `<div class="omschrijving">${esc(k.omschrijving)}</div>` : ''}
               ${k.onderdelen.length ? `<ul>${k.onderdelen.map((o) => `<li class="${o.ingeladen ? 'ingeladen' : ''}">${esc(o.aantal)} ${esc(o.naam)}</li>`).join('')}</ul>` : ''}
+              ${k.opmerking_monteur ? `<div class="terugmelding">💬 ${esc(m.naam)}: ${esc(k.opmerking_monteur)}</div>` : ''}
             </div>
             <div class="bediening">
               <button data-actie="bewerk" title="Bewerken">✏️</button>
@@ -130,8 +136,10 @@ function toon() {
 }
 
 let apparaten = {};
+let alleMonteurs = [];
 async function laadApparaten() {
   const monteurs = await api('/monteurs');
+  alleMonteurs = monteurs;
   apparaten = Object.fromEntries(monteurs.map((m) => [m.id, m.apparaten]));
   return monteurs;
 }
@@ -173,8 +181,29 @@ function tekstNaarOnderdelen(tekst) {
   });
 }
 
+let klantenCache = [];
+async function laadKlanten() {
+  klantenCache = await api('/klanten');
+  $('#klantenlijst').innerHTML = klantenCache.map((k) => `<option value="${esc(k.klant)}">${esc(k.adres)}</option>`).join('');
+}
+// Bekende klant gekozen: adres en telefoon invullen (als die nog leeg zijn).
+$('#k-klant').addEventListener('change', () => {
+  const k = klantenCache.find((x) => x.klant.toLowerCase() === $('#k-klant').value.trim().toLowerCase());
+  if (!k) return;
+  if (!$('#k-adres').value) $('#k-adres').value = k.adres;
+  if (!$('#k-telefoon').value) $('#k-telefoon').value = k.telefoon;
+});
+
 function openKlus(monteur, klus = null) {
-  bewerkt = { monteur_id: monteur.id, id: klus?.id || null };
+  bewerkt = { id: klus?.id || null };
+  laadKlanten().catch(() => {});
+  $('#k-monteur').innerHTML = alleMonteurs.filter((m) => m.actief || m.id === monteur.id)
+    .map((m) => `<option value="${m.id}" ${m.id === monteur.id ? 'selected' : ''}>${esc(m.naam)}</option>`).join('');
+  $('#k-datum').value = datum;
+  $('#k-telefoon').value = klus?.telefoon || '';
+  $('#k-werkbon').value = klus?.werkbon || '';
+  $('#k-opmerking').hidden = !klus?.opmerking_monteur;
+  $('#k-opmerking').textContent = klus?.opmerking_monteur ? `💬 Terugmelding ${monteur.naam}: ${klus.opmerking_monteur}` : '';
   $('#klus-titel').textContent = `${klus ? 'Klus bewerken' : 'Nieuwe klus'} – ${monteur.naam}`;
   $('#k-tijd').value = klus?.tijd || '';
   $('#k-klant').value = klus?.klant || '';
@@ -189,7 +218,10 @@ klusDialoog.addEventListener('close', async () => {
   if (klusDialoog.returnValue !== 'opslaan' || !bewerkt) return;
   const klus = {
     ...bewerkt,
-    datum,
+    monteur_id: Number($('#k-monteur').value),
+    datum: $('#k-datum').value || datum,
+    telefoon: $('#k-telefoon').value.trim(),
+    werkbon: $('#k-werkbon').value.trim(),
     tijd: $('#k-tijd').value.trim(),
     klant: $('#k-klant').value.trim(),
     adres: $('#k-adres').value.trim(),
@@ -200,6 +232,7 @@ klusDialoog.addEventListener('close', async () => {
   if (!klus.tijd && !klus.klant && !klus.adres && !klus.omschrijving && !klus.onderdelen.length) return;
   try {
     await api('/klussen', { methode: 'POST', body: klus });
+    if (klus.datum !== datum) toast(`Klus verplaatst naar ${mooi(klus.datum)}`);
     await laad();
   } catch (err) { toast(err.message); }
 });
@@ -230,6 +263,20 @@ $('#raster').addEventListener('click', async (e) => {
         return laad();
       case 'kopieer-monteur': return kopieer(monteur);
       case 'melding-monteur': return stuurMelding(monteur);
+      case 'sorteer':
+        await api('/sorteer', { methode: 'POST', body: { datum, monteur_id: monteur.id } });
+        return laad();
+      case 'pdf-monteur': return openPdf('per-monteur', monteur.id);
+      case 'afwezig': {
+        let reden = '';
+        if (!monteur.afwezig) {
+          reden = prompt(`${monteur.naam} afwezig op ${mooi(datum)}. Reden?`, 'Vrij');
+          if (reden === null) return;
+          reden = reden.trim() || 'Vrij';
+        }
+        await api(`/afwezig/${datum}/${monteur.id}`, { methode: 'PUT', body: { reden } });
+        return laad();
+      }
     }
   } catch (err) { toast(err.message); }
 });
@@ -263,7 +310,26 @@ async function stuurMelding(monteur = null) {
 
 $('#kopieer').addEventListener('click', () => kopieer().catch((e) => toast(e.message)));
 $('#stuur').addEventListener('click', () => stuurMelding().catch((e) => toast(e.message)));
-$('#print').addEventListener('click', () => window.print());
+function openPdf(indeling, monteurId = null) {
+  const url = `/api/afdruk/${datum}?indeling=${indeling}${monteurId ? `&monteur=${monteurId}` : ''}`;
+  window.open(url, '_blank');
+}
+function vulPrintMenu() {
+  const opties = Object.entries(sessie.indelingen).map(([k, naam], i) =>
+    `<button data-pdf="${k}">${i === 0 ? '<strong>📄 ' : '📄 '}${esc(naam)}${i === 0 ? '</strong>' : ''}</button>`);
+  opties.push('<button data-pdf="scherm">🖥️ Dit scherm afdrukken</button>');
+  opties.push('<p class="klein-grijs" style="margin:.4rem .6rem;max-width:260px">Tip: aan het eind van de dag eerst op <em>Morgen</em> klikken, dan druk je de planning van morgen af.</p>');
+  $('#print-menu').innerHTML = opties.join('');
+}
+$('#print').addEventListener('click', () => { $('#print-menu').hidden = !$('#print-menu').hidden; });
+$('#print-menu').addEventListener('click', async (e) => {
+  const b = e.target.closest('button[data-pdf]');
+  if (!b) return;
+  $('#print-menu').hidden = true;
+  const keuze = b.dataset.pdf;
+  if (keuze === 'scherm') return window.print();
+  openPdf(keuze);
+});
 $('#vorige').addEventListener('click', () => zetDatum(plusDagen(datum, -1)));
 $('#volgende').addEventListener('click', () => zetDatum(plusDagen(datum, 1)));
 $('#vandaag').addEventListener('click', () => zetDatum(sessie.vandaag));
@@ -277,10 +343,10 @@ $('#beheer').addEventListener('click', async () => {
   $('#cron-url').value = (await api('/cron-url')).url;
   beheer.showModal();
 });
-$('#cron-kopieer').addEventListener('click', async () => {
-  await navigator.clipboard.writeText($('#cron-url').value);
+document.querySelectorAll('[data-kopieer]').forEach((b) => b.addEventListener('click', async () => {
+  await navigator.clipboard.writeText($(`#${b.dataset.kopieer}`).value);
   toast('URL gekopieerd');
-});
+}));
 $('#beheer-sluit').addEventListener('click', () => beheer.close());
 beheer.addEventListener('close', () => laad());
 
@@ -368,6 +434,7 @@ async function start() {
   if (!sessie.ingelogd) return toonLogin();
   $('#login').hidden = true;
   $('#planner').hidden = false;
+  vulPrintMenu();
   await laadApparaten();
   const uitUrl = location.hash.slice(1);
   await zetDatum(/^\d{4}-\d{2}-\d{2}$/.test(uitUrl) ? uitUrl : sessie.vandaag);

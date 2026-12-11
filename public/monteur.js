@@ -44,7 +44,7 @@ async function laad() {
 }
 
 function toon() {
-  const { naam, klussen, mededeling, datum } = plan;
+  const { naam, klussen, mededeling, datum, afwezig } = plan;
   document.title = `Dagplanning – ${naam}`;
   const uur = Number(new Date().toLocaleTimeString('nl-NL', { hour: '2-digit', timeZone: 'Europe/Amsterdam' }).slice(0, 2));
   const groet = dagOffset ? 'Morgen' : uur < 12 ? 'Goedemorgen' : uur < 18 ? 'Goedemiddag' : 'Goedenavond';
@@ -63,6 +63,7 @@ function toon() {
     <img class="truck" src="/img/heftruck.webp" alt="" width="640" height="480">`;
 
   let html = '';
+  if (afwezig) html += `<div class="kaart"><strong>🌴 Je staat ${dagOffset ? 'morgen' : 'vandaag'} als afwezig: ${esc(afwezig)}</strong></div>`;
   if (mededeling) html += `<div class="mededeling">📢 ${esc(mededeling)}</div>`;
 
   if (!klussen.length) {
@@ -88,14 +89,37 @@ function toon() {
             ${k.tijd ? `<div class="tijd">${esc(k.tijd)}</div>` : ''}
             ${k.klant ? `<div class="klant">${esc(k.klant)}</div>` : ''}
             ${k.adres ? `<a class="adres" href="https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(k.adres)}" target="_blank" rel="noopener">📍 ${esc(k.adres)}</a>` : ''}
+            ${k.telefoon || k.werkbon ? `<div class="extra">${k.telefoon ? `<a href="tel:${esc(k.telefoon.replace(/[^+\d]/g, ''))}">📞 ${esc(k.telefoon)}</a>` : ''}${k.werkbon ? `<span>Werkbon ${esc(k.werkbon)}</span>` : ''}</div>` : ''}
             ${k.omschrijving ? `<div class="omschrijving">${esc(k.omschrijving)}</div>` : ''}
             ${k.onderdelen.length ? `<ul>${k.onderdelen.map((o) => `<li class="${o.ingeladen ? 'ingeladen' : ''}">${o.aantal ? `${esc(o.aantal)} ` : ''}${esc(o.naam)}</li>`).join('')}</ul>` : ''}
+            ${k.opmerking_monteur ? `<div class="terugmelding">💬 ${esc(k.opmerking_monteur)}</div>` : ''}
+            <button class="klein opmerking-knop" data-opmerking="${k.id}">💬 ${k.opmerking_monteur ? 'Opmerking wijzigen' : 'Opmerking voor planning'}</button>
           </div>
         </div>
       </section>`).join('');
   }
   $('#inhoud').innerHTML = `<div style="display:grid;gap:.9rem">${html}</div>`;
 }
+
+// Opmerking terugmelden aan de planning (bv. "klant niet thuis", "onderdeel te kort")
+$('#inhoud').addEventListener('click', async (e) => {
+  const b = e.target.closest('[data-opmerking]');
+  if (!b) return;
+  const klus = plan.klussen.find((k) => String(k.id) === b.dataset.opmerking);
+  const tekst = prompt('Opmerking voor de planning (leeg = verwijderen):', klus.opmerking_monteur || '');
+  if (tekst === null) return;
+  try {
+    const res = await fetch(api(`/klus/${klus.id}/opmerking`), {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ tekst }),
+    });
+    if (!res.ok) throw new Error();
+    klus.opmerking_monteur = tekst.trim();
+    toon();
+    toast('Opmerking doorgegeven aan de planning');
+  } catch {
+    toast('Opslaan mislukt – geen verbinding?');
+  }
+});
 
 // Afvinken (optimistisch bijwerken, bij fout terugdraaien)
 $('#inhoud').addEventListener('change', async (e) => {

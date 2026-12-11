@@ -112,7 +112,20 @@ CREATE TABLE IF NOT EXISTS push_abonnementen (
   auth       TEXT NOT NULL,
   aangemaakt TEXT NOT NULL DEFAULT (datetime('now'))
 );
+CREATE TABLE IF NOT EXISTS afwezig (
+  monteur_id INTEGER NOT NULL REFERENCES monteurs(id) ON DELETE CASCADE,
+  datum      TEXT NOT NULL,
+  reden      TEXT NOT NULL DEFAULT 'Vrij',
+  PRIMARY KEY (monteur_id, datum)
+);
 SQL);
+    // Kolommen die later zijn toegevoegd (bestaande databases bijwerken).
+    $kolommen = array_column($db->query('PRAGMA table_info(klussen)')->fetchAll(), 'name');
+    foreach (['telefoon', 'werkbon', 'opmerking_monteur'] as $kolom) {
+        if (!in_array($kolom, $kolommen, true)) {
+            $db->exec("ALTER TABLE klussen ADD COLUMN $kolom TEXT NOT NULL DEFAULT ''");
+        }
+    }
     return $db;
 }
 
@@ -203,6 +216,7 @@ function dagplanning(string $datum, ?int $monteurId = null): array
 
     $klussenStmt = db()->prepare('SELECT * FROM klussen WHERE datum = ? AND monteur_id = ? ORDER BY volgorde, id');
     $onderdelenStmt = db()->prepare('SELECT * FROM onderdelen WHERE klus_id = ? ORDER BY id');
+    $afwezigStmt = db()->prepare('SELECT reden FROM afwezig WHERE monteur_id = ? AND datum = ?');
 
     $uit = [];
     foreach ($monteurs as $m) {
@@ -226,11 +240,16 @@ function dagplanning(string $datum, ?int $monteurId = null): array
                 'klant' => $k['klant'],
                 'adres' => $k['adres'],
                 'omschrijving' => $k['omschrijving'],
+                'telefoon' => $k['telefoon'],
+                'werkbon' => $k['werkbon'],
+                'opmerking_monteur' => $k['opmerking_monteur'],
                 'gedaan' => (bool) $k['gedaan'],
                 'onderdelen' => $onderdelen,
             ];
         }
-        $uit[] = ['id' => (int) $m['id'], 'naam' => $m['naam'], 'klussen' => $klussen];
+        $afwezigStmt->execute([$m['id'], $datum]);
+        $reden = $afwezigStmt->fetchColumn();
+        $uit[] = ['id' => (int) $m['id'], 'naam' => $m['naam'], 'afwezig' => $reden === false ? null : $reden, 'klussen' => $klussen];
     }
 
     $med = rij('SELECT tekst FROM mededelingen WHERE datum = ?', [$datum]);
@@ -241,30 +260,34 @@ function slaKlusOp(array $klus): int
 {
     return transactie(function () use ($klus) {
         $id = isset($klus['id']) && $klus['id'] ? (int) $klus['id'] : null;
-        $velden = [
-            (string) ($klus['tijd'] ?? ''),
-            (string) ($klus['klant'] ?? ''),
-            (string) ($klus['adres'] ?? ''),
-            (string) ($klus['omschrijving'] ?? ''),
-        ];
+        $velden = array_map(
+            fn ($v) => trim((string) ($klus[$v] ?? '')),
+            ['tijd', 'klant', 'adres', 'omschrijving', 'telefoon', 'werkbon']
+        );
         $monteurId = (int) $klus['monteur_id'];
         $datum = (string) $klus['datum'];
+        $opnieuwPlaatsen = !$id;
 
         if ($id) {
+            $oud = rij('SELECT monteur_id, datum FROM klussen WHERE id = ?', [$id]);
+            if (!$oud) {
+                throw new RuntimeException('Onbekende klus');
+            }
+            // Verplaatst naar andere monteur of dag: op tijd in diens lijst zetten.
+            $opnieuwPlaatsen = (int) $oud['monteur_id'] !== $monteurId || $oud['datum'] !== $datum;
             voerUit(
-                'UPDATE klussen SET tijd = ?, klant = ?, adres = ?, omschrijving = ?, monteur_id = ?, datum = ? WHERE id = ?',
+                'UPDATE klussen SET tijd = ?, klant = ?, adres = ?, omschrijving = ?, telefoon = ?, werkbon = ?, monteur_id = ?, datum = ? WHERE id = ?',
                 [...$velden, $monteurId, $datum, $id]
             );
         } else {
-            $volgorde = (int) rij(
-                'SELECT COALESCE(MAX(volgorde), 0) + 1 AS v FROM klussen WHERE datum = ? AND monteur_id = ?',
-                [$datum, $monteurId]
-            )['v'];
             voerUit(
-                'INSERT INTO klussen (tijd, klant, adres, omschrijving, monteur_id, datum, volgorde) VALUES (?, ?, ?, ?, ?, ?, ?)',
-                [...$velden, $monteurId, $datum, $volgorde]
+                'INSERT INTO klussen (tijd, klant, adres, omschrijving, telefoon, werkbon, monteur_id, datum, volgorde) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0)',
+                [...$velden, $monteurId, $datum]
             );
             $id = (int) db()->lastInsertId();
+        }
+        if ($opnieuwPlaatsen) {
+            plaatsOpTijd($id);
         }
 
         // Onderdelen vervangen, maar "ingeladen"-status behouden voor ongewijzigde regels.
@@ -299,4 +322,62 @@ function kopieerDag(string $van, string $naar, ?int $monteurId = null): int
         }
         return count($klussen);
     });
+}
+
+/** "08:30" / "8.30" → minuten; vrije tekst ("ochtend") → null. */
+function minuten(?string $t): ?int
+{
+    return preg_match('/^\s*(\d{1,2})[:.](\d{2})/', (string) $t, $m) ? (int) $m[1] * 60 + (int) $m[2] : null;
+}
+
+function zetVolgorde(array $ids): void
+{
+    $upd = db()->prepare('UPDATE klussen SET volgorde = ? WHERE id = ?');
+    foreach (array_values($ids) as $n => $id) {
+        $upd->execute([$n + 1, $id]);
+    }
+}
+
+/** Zet klus $id op de juiste plek in de lijst van die monteur/dag (op tijd, anders achteraan). */
+function plaatsOpTijd(int $id): void
+{
+    $k = rij('SELECT monteur_id, datum, tijd FROM klussen WHERE id = ?', [$id]);
+    $lijst = rijen('SELECT id, tijd FROM klussen WHERE datum = ? AND monteur_id = ? AND id <> ? ORDER BY volgorde, id',
+        [$k['datum'], $k['monteur_id'], $id]);
+    $mijn = minuten($k['tijd']);
+    $i = count($lijst);
+    if ($mijn !== null) {
+        foreach ($lijst as $n => $x) {
+            $t = minuten($x['tijd']);
+            if ($t !== null && $t > $mijn) {
+                $i = $n;
+                break;
+            }
+        }
+    }
+    $ids = array_map(fn ($x) => (int) $x['id'], $lijst);
+    array_splice($ids, $i, 0, [$id]);
+    zetVolgorde($ids);
+}
+
+/** Sorteer alle klussen van een monteur op een dag op tijd (zonder tijd: achteraan, volgorde behouden). */
+function sorteerOpTijd(string $datum, int $monteurId): void
+{
+    transactie(function () use ($datum, $monteurId) {
+        $lijst = rijen('SELECT id, tijd FROM klussen WHERE datum = ? AND monteur_id = ? ORDER BY volgorde, id', [$datum, $monteurId]);
+        foreach ($lijst as $n => &$x) {
+            $x['sleutel'] = [minuten($x['tijd']) ?? 1e9, $n];
+        }
+        unset($x);
+        usort($lijst, fn ($a, $b) => $a['sleutel'] <=> $b['sleutel']);
+        zetVolgorde(array_map(fn ($x) => (int) $x['id'], $lijst));
+    });
+}
+
+/** Bekende klanten (laatst gebruikte adres/telefoon), voor automatisch aanvullen. */
+function klanten(): array
+{
+    return rijen("SELECT klant, adres, telefoon FROM klussen k
+        WHERE klant <> '' AND id = (SELECT MAX(id) FROM klussen WHERE klant = k.klant)
+        ORDER BY klant COLLATE NOCASE LIMIT 2000");
 }

@@ -6,6 +6,7 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/db.php';
 require_once __DIR__ . '/push.php';
+require_once __DIR__ . '/afdruk.php';
 
 date_default_timezone_set((string) config('tijdzone'));
 
@@ -14,6 +15,12 @@ header('Referrer-Policy: no-referrer'); // monteur-links bevatten een token
 header('Cache-Control: no-store');
 
 const SESSIE_DUUR = 30 * 24 * 3600;
+
+/** Tekst inkorten op tekens (niet bytes), ook zonder mbstring. */
+function kort(string $s, int $start, int $lengte): string
+{
+    return function_exists('mb_substr') ? mb_substr($s, $start, $lengte) : (string) iconv_substr($s, $start, $lengte, 'UTF-8');
+}
 
 function json($data, int $status = 200): void
 {
@@ -127,6 +134,7 @@ try {
             'vandaag' => vandaag(),
             'meldingTijd' => config('melding_tijd'),
             'tijdzone' => config('tijdzone'),
+            'indelingen' => INDELINGEN,
         ]);
     }
 
@@ -253,6 +261,52 @@ try {
         json(['gekopieerd' => kopieerDag($b['van'], $b['naar'], empty($b['monteur_id']) ? null : (int) $b['monteur_id'])]);
     }
 
+    if (route('POST', '/api/sorteer') !== null) {
+        alleenPlanner();
+        $b = body();
+        if (!isDatum($b['datum'] ?? null) || empty($b['monteur_id'])) {
+            fout('Datum en monteur zijn verplicht');
+        }
+        sorteerOpTijd($b['datum'], (int) $b['monteur_id']);
+        json(['ok' => true]);
+    }
+
+    if (route('GET', '/api/klanten') !== null) {
+        alleenPlanner();
+        json(klanten());
+    }
+
+    if (($g = route('PUT', '/api/afwezig/([^/]+)/(\d+)')) !== null) {
+        alleenPlanner();
+        if (!isDatum($g[0])) {
+            fout('Ongeldige datum');
+        }
+        $reden = kort(trim((string) (body()['reden'] ?? '')), 0, 60);
+        if ($reden !== '') {
+            voerUit('INSERT INTO afwezig (monteur_id, datum, reden) VALUES (?, ?, ?)
+                     ON CONFLICT(monteur_id, datum) DO UPDATE SET reden = excluded.reden', [(int) $g[1], $g[0], $reden]);
+        } else {
+            voerUit('DELETE FROM afwezig WHERE monteur_id = ? AND datum = ?', [(int) $g[1], $g[0]]);
+        }
+        json(['ok' => true]);
+    }
+
+    // ---------- Afdrukken (printklare pagina; opslaan als PDF kan via het afdrukvenster) ----------
+    if (($g = route('GET', '/api/afdruk/([^/]+)')) !== null) {
+        if (!isIngelogd()) {
+            http_response_code(401);
+            header('Content-Type: text/plain; charset=utf-8');
+            exit('Niet ingelogd. Log eerst in op de planning.');
+        }
+        if (!isDatum($g[0])) {
+            fout('Ongeldige datum');
+        }
+        $indeling = array_values(array_filter(explode(',', (string) ($_GET['indeling'] ?? '')), fn ($s) => isset(INDELINGEN[$s])));
+        header('Content-Type: text/html; charset=utf-8');
+        echo maakAfdruk($g[0], $indeling ?: ['totaal'], empty($_GET['monteur']) ? null : (int) $_GET['monteur']);
+        exit;
+    }
+
     if (route('POST', '/api/melding') !== null) {
         alleenPlanner();
         $b = body();
@@ -295,6 +349,7 @@ try {
                 'naam' => $monteur['naam'],
                 'mededeling' => $plan['mededeling'],
                 'klussen' => $plan['monteurs'][0]['klussen'] ?? [],
+                'afwezig' => $plan['monteurs'][0]['afwezig'] ?? null,
                 'meldingTijd' => config('melding_tijd'),
             ]);
         }
@@ -302,6 +357,14 @@ try {
         if ($methode === 'POST' && preg_match('#^/klus/(\d+)$#', $sub, $x)) {
             $n = voerUit('UPDATE klussen SET gedaan = ? WHERE id = ? AND monteur_id = ?', [empty(body()['gedaan']) ? 0 : 1, $x[1], $mid]);
             json(['ok' => $n > 0], $n ? 200 : 404);
+        }
+
+        if ($methode === 'POST' && preg_match('#^/klus/(\d+)/opmerking$#', $sub, $x)) {
+            $tekst = kort(trim((string) (body()['tekst'] ?? '')), 0, 1000);
+            $n = voerUit('UPDATE klussen SET opmerking_monteur = ? WHERE id = ? AND monteur_id = ?', [$tekst, $x[1], $mid]);
+            // rowCount is 0 als de tekst niet veranderde; dan alleen controleren of de klus van deze monteur is.
+            $ok = $n > 0 || rij('SELECT 1 FROM klussen WHERE id = ? AND monteur_id = ?', [$x[1], $mid]);
+            json(['ok' => (bool) $ok], $ok ? 200 : 404);
         }
 
         if ($methode === 'POST' && preg_match('#^/onderdeel/(\d+)$#', $sub, $x)) {

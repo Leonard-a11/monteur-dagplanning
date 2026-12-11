@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <link rel="icon" href="/icons/icon-192.png">
-  <link rel="stylesheet" href="/styles.css?v=655d16d">
+  <link rel="stylesheet" href="/styles.css?v=20261211">
   <meta name="theme-color" content="#fdc600">
   <title>Dagplanning – Hevotec</title>
   <style>
@@ -67,6 +67,15 @@
     .monteur header .menu-lijst button:hover { background: var(--geel-licht); }
     .geen-monteurs { background: #fff; border-radius: var(--radius); padding: 1.5rem; display: flex; align-items: center; gap: 1.2rem; box-shadow: var(--schaduw); }
     .geen-monteurs img { width: 140px; height: auto; }
+    .afwezig-label { font-size: .74rem; font-weight: 700; padding: .12rem .5rem; border-radius: 99px; background: #fde7e7; color: var(--rood); white-space: nowrap; }
+    .monteur.is-afwezig .lijst { opacity: .5; }
+    .monteur.is-afwezig header { background: var(--antraciet); }
+    .klus .extra { font-size: .82rem; color: var(--grijs); margin-top: .1rem; }
+    .klus .extra a { color: inherit; }
+    .klus .terugmelding { margin-top: .4rem; font-size: .85rem; background: var(--geel-licht); border-left: 3px solid var(--geel); border-radius: 4px; padding: .3rem .5rem; white-space: pre-wrap; }
+    .acties .menu-lijst { min-width: 290px; }
+    .menu-lijst button { text-align: left; }
+    .menu-lijst button:hover { background: var(--geel-licht); }
 
     /* Monteurs beheren */
     .beheer-rij { display: grid; grid-template-columns: 1fr auto; gap: .4rem; padding: .8rem 0; border-top: 1px solid #efefea; }
@@ -83,11 +92,10 @@
     @media print {
       @page { size: A4; margin: 12mm; }
       body { background: #fff; font-size: 10.5pt; }
-      .balk, .hero, .acties, .bediening, .monteur header .menu, .apparaat, #mededeling-label, .geen-print { display: none !important; }
+      .balk, .hero, .acties, .bediening, .monteur header .menu, .apparaat, #mededeling, #mededeling-label, .geen-print { display: none !important; }
       main { padding: 0; }
       .print-kop { display: flex; align-items: center; justify-content: space-between; margin-bottom: 4mm; padding-bottom: 2mm; border-bottom: 3px solid var(--geel); }
       .print-kop img { height: 16px; }
-      #mededeling { border: 1px solid #999; background: #fff; resize: none; }
       .raster { grid-template-columns: 1fr 1fr; gap: 4mm; }
       .monteur { break-inside: avoid; box-shadow: none; border: 1px solid #999; }
       .monteur header { background: #eee; color: #000; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
@@ -140,7 +148,10 @@
         <button id="kopieer">📋 Kopieer van vorige werkdag</button>
         <span class="spacer"></span>
         <button id="stuur" class="primair">🔔 Melding nu sturen</button>
-        <button id="print">🖨️ Afdrukken</button>
+        <div class="menu">
+          <button id="print">🖨️ Afdrukken ▾</button>
+          <div class="menu-lijst" id="print-menu" hidden></div>
+        </div>
       </div>
       <label for="mededeling" id="mededeling-label">📢 Mededeling voor iedereen (komt bovenaan bij elke monteur)</label>
       <textarea id="mededeling" rows="1" placeholder="Bijv. 'Vrijdag om 15:00 toolbox-meeting in de werkplaats'"></textarea>
@@ -154,14 +165,24 @@
       <h2 id="klus-titel">Klus</h2>
       <div class="rij">
         <div><label for="k-tijd">Tijd</label><input id="k-tijd" placeholder="08:30"></div>
-        <div><label for="k-klant">Klant</label><input id="k-klant" placeholder="Naam klant / bedrijf"></div>
+        <div><label for="k-klant">Klant</label><input id="k-klant" placeholder="Naam klant / bedrijf" list="klantenlijst" autocomplete="off"></div>
       </div>
+      <datalist id="klantenlijst"></datalist>
       <label for="k-adres">Adres</label>
       <input id="k-adres" placeholder="Straat 1, Plaats">
+      <div class="rij" style="grid-template-columns:1fr 1fr">
+        <div><label for="k-telefoon">Telefoon</label><input id="k-telefoon" type="tel" placeholder="06-12345678"></div>
+        <div><label for="k-werkbon">Werkbonnummer</label><input id="k-werkbon"></div>
+      </div>
       <label for="k-omschrijving">Werkzaamheden / opmerkingen</label>
       <textarea id="k-omschrijving" rows="3"></textarea>
       <label for="k-onderdelen">Onderdelen meenemen <span class="klein-grijs">(één per regel, bijv. "2x filter F7")</span></label>
       <textarea id="k-onderdelen" rows="4" placeholder="2x filter F7&#10;1x V-snaar SPA 1250&#10;kitspuit"></textarea>
+      <div class="rij" style="grid-template-columns:1fr 1fr">
+        <div><label for="k-monteur">Monteur</label><select id="k-monteur"></select></div>
+        <div><label for="k-datum">Datum</label><input id="k-datum" type="date"></div>
+      </div>
+      <p id="k-opmerking" class="mededeling" style="margin:.8rem 0 0" hidden></p>
       <div class="knoppen">
         <button value="annuleer" formnovalidate>Annuleren</button>
         <button value="opslaan" class="primair">Opslaan</button>
@@ -182,12 +203,12 @@
       <details style="margin-top:1rem">
         <summary class="klein-grijs">⚙️ Instelling voor de ochtendmelding (Plesk)</summary>
         <p class="klein-grijs">Maak in Plesk een <em>Geplande taak</em> van het type <strong>URL ophalen</strong>, op werkdagen om 08:00, met deze URL. Houd hem geheim.</p>
-        <div style="display:flex;gap:.5rem"><input id="cron-url" readonly><button class="klein" id="cron-kopieer">Kopieer</button></div>
+        <div style="display:flex;gap:.5rem"><input id="cron-url" readonly><button class="klein" data-kopieer="cron-url">Kopieer</button></div>
       </details>
       <div class="knoppen"><button id="beheer-sluit">Sluiten</button></div>
     </div>
   </dialog>
 
-  <script src="/planner.js?v=655d16d" type="module"></script>
+  <script src="/planner.js?v=20261211" type="module"></script>
 </body>
 </html>
