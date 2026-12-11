@@ -49,31 +49,30 @@ function maakAfdruk(string $datum, array $indelingen, ?int $monteurId = null): s
         ? '<div class="mededeling"><b>Mededeling</b>' . nl2br(h($plan['mededeling'])) . '</div>' : '';
     $vakje = fn (bool $aan) => '<span class="vakje' . ($aan ? ' aan' : '') . '"></span>';
 
+    // Overzicht: alle monteurs als vakken in twee kolommen, zoals op het scherm (past meestal op één A4).
     $overzicht = function () use ($plan, $pagina, $mededeling) {
-        $html = $mededeling;
+        $vakken = '';
         foreach ($plan['monteurs'] as $m) {
-            $html .= '<div class="blok"><div class="monteur-kop">' . h($m['naam'])
-                . ($m['afwezig'] ? ' <span class="afwezig">Afwezig: ' . h($m['afwezig']) . '</span>' : '') . '</div>';
+            $vakken .= '<div class="vak' . ($m['afwezig'] ? ' is-afwezig' : '') . '"><div class="vak-kop"><span class="avatar">'
+                . h(strtoupper(kort(trim($m['naam']), 0, 1))) . '</span>' . h($m['naam'])
+                . ($m['afwezig'] ? '<span class="afwezig">' . h($m['afwezig']) . '</span>' : '') . '</div>';
             if (!$m['klussen']) {
-                $html .= $m['afwezig'] ? '' : '<p class="leeg">Geen klussen</p>';
+                $vakken .= '<p class="leeg">' . ($m['afwezig'] ? 'Afwezig' : 'Geen klussen') . '</p>';
             }
             foreach ($m['klussen'] as $k) {
-                $details = array_filter([
-                    $k['klant'] ? $k['adres'] : '',
-                    $k['telefoon'] ? 'tel ' . $k['telefoon'] : '',
-                    $k['werkbon'] ? 'wb ' . $k['werkbon'] : '',
-                    $k['omschrijving'],
-                ]);
-                $onderdelen = implode(', ', array_map('onderdeelTekst', $k['onderdelen']));
-                $html .= '<div class="regel"><span class="tijd">' . h($k['tijd']) . '</span><div><b>' . h($k['klant'] ?: $k['adres'] ?: 'Klus') . '</b>'
-                    . ($details ? '<div>' . h(implode('  ·  ', $details)) . '</div>' : '')
-                    . ($onderdelen !== '' ? '<div class="grijs">Mee: ' . h($onderdelen) . '</div>' : '')
+                $extra = array_filter([$k['telefoon'] ? 'tel ' . $k['telefoon'] : '', $k['werkbon'] ? 'werkbon ' . $k['werkbon'] : '']);
+                $vakken .= '<div class="vklus">'
+                    . '<div class="vklus-kop">' . ($k['tijd'] ? '<span class="tijd">' . h($k['tijd']) . '</span>' : '') . h($k['klant'] ?: $k['adres'] ?: 'Klus') . '</div>'
+                    . ($k['klant'] && $k['adres'] ? '<div class="grijs">' . h($k['adres']) . '</div>' : '')
+                    . ($extra ? '<div class="grijs">' . h(implode(' · ', $extra)) . '</div>' : '')
+                    . ($k['omschrijving'] ? '<div>' . nl2br(h($k['omschrijving'])) . '</div>' : '')
+                    . ($k['onderdelen'] ? '<ul>' . implode('', array_map(fn ($o) => '<li>' . h(onderdeelTekst($o)) . '</li>', $k['onderdelen'])) . '</ul>' : '')
                     . ($k['opmerking_monteur'] ? '<div class="terug">💬 ' . h($k['opmerking_monteur']) . '</div>' : '')
-                    . '</div></div>';
+                    . '</div>';
             }
-            $html .= '</div>';
+            $vakken .= '</div>';
         }
-        return $pagina('Planning monteurs', $html);
+        return $pagina('Planning monteurs', $mededeling . '<div class="raster">' . $vakken . '</div>');
     };
 
     $pick = function () use ($plan, $pagina, $vakje) {
@@ -192,6 +191,19 @@ function maakAfdruk(string $datum, array $indelingen, ?int $monteurId = null): s
   table.pick td { padding: 1.4mm 1.5mm; border-bottom: 1px solid #e2e2dc; vertical-align: top; }
   table.pick td:first-child { width: 7mm; }
   table.pick .aantal { width: 16mm; font-weight: 700; }
+  .raster { display: grid; grid-template-columns: 1fr 1fr; gap: 4mm; align-items: start; }
+  .vak { border: 1px solid #d6d6cf; border-radius: 2.5mm; overflow: hidden; break-inside: avoid; font-size: 9pt; }
+  .vak-kop { background: #17191c; color: #fff; font-weight: 700; font-size: 10.5pt; padding: 1.8mm 2.5mm; display: flex; align-items: center; gap: 2mm; }
+  .avatar { width: 5.5mm; height: 5.5mm; border-radius: 50%; background: #fdc600; color: #17191c; display: inline-flex; align-items: center; justify-content: center; font-size: 8.5pt; flex: none; }
+  .vak-kop .afwezig { margin-left: auto; background: #fde7e7; color: #c62828; border-radius: 99px; padding: 0 2mm; font-size: 8pt; }
+  .vak.is-afwezig .vklus { opacity: .55; }
+  .vak .leeg { margin: 2.5mm; }
+  .vklus { margin: 2mm 2.5mm; padding: .3mm 0 .3mm 2.2mm; border-left: 2.5px solid #fdc600; break-inside: avoid; }
+  .vklus + .vklus { border-top: 0; margin-top: 2.5mm; }
+  .vklus-kop { font-weight: 700; font-size: 10pt; }
+  .vklus-kop .tijd { background: #17191c; color: #fdc600; padding: 0 1.4mm; border-radius: 2px; margin-right: 1.5mm; font-size: 8.5pt; }
+  .vklus ul { margin: .6mm 0 0; padding-left: 4mm; }
+  .vklus li::marker { color: #e0af00; }
   .groot { font-size: 14pt; font-weight: 700; }
   @media print {
     body { background: #fff; }
