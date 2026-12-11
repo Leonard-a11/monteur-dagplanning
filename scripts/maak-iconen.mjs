@@ -67,8 +67,8 @@ function png(maat, px) {
 }
 
 const map = new URL('../public/icons/', import.meta.url);
-fs.writeFileSync(new URL('icon-192.png', map), teken(192, GEEL, [...H, ...ONDERSTREEP], ZWART));
-fs.writeFileSync(new URL('icon-512.png', map), teken(512, GEEL, [...H, ...ONDERSTREEP], ZWART));
+fs.writeFileSync(new URL('hevotec-192.png', map), teken(192, GEEL, [...H, ...ONDERSTREEP], ZWART));
+fs.writeFileSync(new URL('hevotec-512.png', map), teken(512, GEEL, [...H, ...ONDERSTREEP], ZWART));
 // Meldingsbadge (Android): wit op transparant
-fs.writeFileSync(new URL('badge-96.png', map), teken(96, LEEG, [[22, 18, 40, 82], [60, 18, 78, 82], [40, 42, 60, 58]], WIT));
+fs.writeFileSync(new URL('hevotec-badge-96.png', map), teken(96, LEEG, [[22, 18, 40, 82], [60, 18, 78, 82], [40, 42, 60, 58]], WIT));
 console.log('Iconen gemaakt in public/icons/');

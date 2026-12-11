@@ -416,8 +416,8 @@ try {
             'background_color' => '#f4f4f1',
             'theme_color' => '#fdc600',
             'icons' => [
-                ['src' => '/icons/icon-192.png', 'sizes' => '192x192', 'type' => 'image/png'],
-                ['src' => '/icons/icon-512.png', 'sizes' => '512x512', 'type' => 'image/png', 'purpose' => 'any maskable'],
+                ['src' => '/icons/hevotec-192.png', 'sizes' => '192x192', 'type' => 'image/png'],
+                ['src' => '/icons/hevotec-512.png', 'sizes' => '512x512', 'type' => 'image/png', 'purpose' => 'any maskable'],
             ],
         ], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
         exit;

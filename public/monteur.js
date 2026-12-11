@@ -157,6 +157,8 @@ document.querySelectorAll('.dagkeuze button').forEach((b) =>
 );
 $('#vernieuw').addEventListener('click', laad);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) laad(); });
+// Elke 2 minuten verversen zolang de app open staat, zodat wijzigingen van de planning doorkomen.
+setInterval(() => { if (!document.hidden) laad(); }, 120000);
 
 // ---------- Pushmeldingen ----------
 const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
