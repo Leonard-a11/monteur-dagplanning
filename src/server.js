@@ -2,13 +2,19 @@ import express from 'express';
 import crypto from 'node:crypto';
 import path from 'node:path';
 import cron from 'node-cron';
-import { db, appMap, instelling, nieuwToken, dagplanning, slaKlusOp, kopieerDag } from './db.js';
-import { vapidPublicKey, verstuurDagmeldingen, verstuurOchtendmelding, vandaag, TIJDZONE } from './push.js';
+import { db, appMap, instelling, nieuwToken, dagplanning, slaKlusOp, kopieerDag, klanten, sorteerOpTijd } from './db.js';
+import { vapidPublicKey, verstuurDagmeldingen, verstuurOchtendmelding, claimVandaag, vandaag, TIJDZONE } from './push.js';
+import { maakPdf, INDELINGEN } from './afdruk.js';
+import { stuurMail, mailIngesteld } from './mail.js';
 
 const PORT = Number(process.env.PORT) || 3000;
 const MELDING_TIJD = process.env.MELDING_TIJD || '08:00';
 const MELDING_DAGEN = process.env.MELDING_DAGEN || '1-5'; // cron-notatie: ma t/m vr
 const publicDir = path.join(appMap, 'public');
+// Dagelijkse afdruk per e-mail (bijv. naar de planner of het e-mailadres van de printer)
+const AFDRUK_TIJD = process.env.AFDRUK_TIJD || '07:00';
+const AFDRUK_VOOR = process.env.AFDRUK_VOOR === 'morgen' ? 'morgen' : 'vandaag';
+const AFDRUK_INDELING = (process.env.AFDRUK_INDELING || 'per-monteur,picklijst').split(',').map((s) => s.trim()).filter((s) => INDELINGEN[s]);
 
 // ---------- Planner-wachtwoord en sessies ----------
 let wachtwoord = process.env.PLANNER_WACHTWOORD;
@@ -75,7 +81,11 @@ app.post('/api/logout', (req, res) => {
 });
 
 app.get('/api/sessie', (req, res) =>
-  res.json({ ingelogd: isIngelogd(req), vandaag: vandaag(), meldingTijd: MELDING_TIJD, tijdzone: TIJDZONE })
+  res.json({
+    ingelogd: isIngelogd(req), vandaag: vandaag(), meldingTijd: MELDING_TIJD, tijdzone: TIJDZONE,
+    indelingen: INDELINGEN,
+    afdruk: { aan: mailIngesteld(), tijd: AFDRUK_TIJD, voor: AFDRUK_VOOR, aan_adres: mailIngesteld() ? process.env.AFDRUK_EMAIL : null },
+  })
 );
 
 // ---------- Planner: monteurs ----------
@@ -169,6 +179,76 @@ app.post('/api/kopieer', alleenPlanner, (req, res) => {
   res.json({ gekopieerd: kopieerDag(van, naar, monteur_id) });
 });
 
+app.post('/api/sorteer', alleenPlanner, (req, res) => {
+  const { datum, monteur_id } = req.body || {};
+  if (!isDatum(datum) || !monteur_id) return res.status(400).json({ fout: 'Datum en monteur zijn verplicht' });
+  sorteerOpTijd(datum, monteur_id);
+  res.json({ ok: true });
+});
+
+app.get('/api/klanten', alleenPlanner, (req, res) => res.json(klanten()));
+
+app.put('/api/afwezig/:datum/:monteurId', alleenPlanner, (req, res) => {
+  if (!isDatum(req.params.datum)) return res.status(400).json({ fout: 'Ongeldige datum' });
+  const reden = String(req.body?.reden || '').trim().slice(0, 60);
+  if (reden) {
+    db.prepare('INSERT INTO afwezig (monteur_id, datum, reden) VALUES (?, ?, ?) ON CONFLICT(monteur_id, datum) DO UPDATE SET reden = excluded.reden')
+      .run(req.params.monteurId, req.params.datum, reden);
+  } else {
+    db.prepare('DELETE FROM afwezig WHERE monteur_id = ? AND datum = ?').run(req.params.monteurId, req.params.datum);
+  }
+  res.json({ ok: true });
+});
+
+// ---------- Afdrukken ----------
+const indelingUit = (q) => String(q || '').split(',').filter((s) => INDELINGEN[s]);
+
+app.get('/api/afdruk/:datum', alleenPlanner, async (req, res) => {
+  if (!isDatum(req.params.datum)) return res.status(400).json({ fout: 'Ongeldige datum' });
+  const indeling = indelingUit(req.query.indeling);
+  const pdf = await maakPdf(req.params.datum, indeling.length ? indeling : AFDRUK_INDELING, { monteurId: req.query.monteur });
+  res.type('application/pdf')
+    .set('Content-Disposition', `inline; filename="planning-${req.params.datum}.pdf"`)
+    .set('Cache-Control', 'no-store')
+    .send(pdf);
+});
+
+async function mailAfdruk(datum) {
+  const pdf = await maakPdf(datum, AFDRUK_INDELING);
+  const mooi = new Date(datum + 'T12:00:00Z').toLocaleDateString('nl-NL', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' });
+  await stuurMail({
+    aan: process.env.AFDRUK_EMAIL,
+    onderwerp: `Dagplanning ${mooi}`,
+    tekst: `In de bijlage staat de dagplanning van ${mooi}.`,
+    bijlagen: [{ filename: `planning-${datum}.pdf`, content: pdf, contentType: 'application/pdf' }],
+  });
+  return { datum, verstuurdNaar: process.env.AFDRUK_EMAIL };
+}
+const afdrukDatum = () => vandaag(AFDRUK_VOOR === 'morgen' ? 1 : 0);
+
+async function dagelijkseAfdruk() {
+  if (!mailIngesteld()) return { overgeslagen: 'AFDRUK_EMAIL / e-mail niet ingesteld' };
+  if (!claimVandaag('afdruk')) return { overgeslagen: 'vandaag al verstuurd' };
+  try {
+    return await mailAfdruk(afdrukDatum());
+  } catch (err) {
+    db.prepare("DELETE FROM instellingen WHERE sleutel = 'laatste_afdruk'").run(); // later opnieuw proberen
+    throw err;
+  }
+}
+
+app.post('/api/afdruk/mail', alleenPlanner, async (req, res) => {
+  if (!mailIngesteld()) return res.status(400).json({ fout: 'E-mail is niet ingesteld (AFDRUK_EMAIL). Zie de README.' });
+  const datum = req.body?.datum || vandaag();
+  if (!isDatum(datum)) return res.status(400).json({ fout: 'Ongeldige datum' });
+  try {
+    res.json(await mailAfdruk(datum));
+  } catch (err) {
+    console.error('Afdruk mailen mislukt:', err);
+    res.status(500).json({ fout: `Mailen mislukt: ${err.message}` });
+  }
+});
+
 app.post('/api/melding', alleenPlanner, async (req, res) => {
   const { datum = vandaag(), monteur_id = null } = req.body || {};
   if (!isDatum(datum)) return res.status(400).json({ fout: 'Ongeldige datum' });
@@ -184,9 +264,20 @@ app.get('/api/cron/ochtendmelding', async (req, res) => {
   res.json(await verstuurOchtendmelding());
 });
 
-app.get('/api/cron-url', alleenPlanner, (req, res) =>
-  res.json({ url: `${req.protocol}://${req.get('host')}/api/cron/ochtendmelding?sleutel=${cronSleutel}` })
-);
+app.get('/api/cron/afdruk', async (req, res) => {
+  if (!gelijk(req.query.sleutel || '', cronSleutel)) return res.status(403).json({ fout: 'Onjuiste sleutel' });
+  try {
+    res.json(await dagelijkseAfdruk());
+  } catch (err) {
+    console.error('Dagelijkse afdruk mislukt:', err);
+    res.status(500).json({ fout: err.message });
+  }
+});
+
+app.get('/api/cron-url', alleenPlanner, (req, res) => {
+  const basis = `${req.protocol}://${req.get('host')}/api/cron`;
+  res.json({ url: `${basis}/ochtendmelding?sleutel=${cronSleutel}`, afdruk: `${basis}/afdruk?sleutel=${cronSleutel}` });
+});
 
 // ---------- Monteur (via persoonlijke link) ----------
 const monteurRouter = express.Router({ mergeParams: true });
@@ -205,6 +296,7 @@ monteurRouter.get('/planning', (req, res) => {
     naam: req.monteur.naam,
     mededeling: plan.mededeling,
     klussen: plan.monteurs[0]?.klussen || [],
+    afwezig: plan.monteurs[0]?.afwezig || null,
     meldingTijd: MELDING_TIJD,
   });
 });
@@ -212,6 +304,12 @@ monteurRouter.get('/planning', (req, res) => {
 monteurRouter.post('/klus/:id', (req, res) => {
   const r = db.prepare('UPDATE klussen SET gedaan = ? WHERE id = ? AND monteur_id = ?')
     .run(req.body?.gedaan ? 1 : 0, req.params.id, req.monteur.id);
+  res.status(r.changes ? 200 : 404).json({ ok: !!r.changes });
+});
+
+monteurRouter.post('/klus/:id/opmerking', (req, res) => {
+  const r = db.prepare('UPDATE klussen SET opmerking_monteur = ? WHERE id = ? AND monteur_id = ?')
+    .run(String(req.body?.tekst || '').trim().slice(0, 1000), req.params.id, req.monteur.id);
   res.status(r.changes ? 200 : 404).json({ ok: !!r.changes });
 });
 
@@ -279,6 +377,19 @@ cron.schedule(`${minuut} ${uur} * * ${MELDING_DAGEN}`, async () => {
   }
 }, { timezone: TIJDZONE });
 
+// ---------- Dagelijkse afdruk per e-mail ----------
+const [auur, amin] = AFDRUK_TIJD.split(':').map(Number);
+cron.schedule(`${amin} ${auur} * * ${MELDING_DAGEN}`, async () => {
+  try {
+    console.log(`[${new Date().toISOString()}] Dagelijkse afdruk:`, await dagelijkseAfdruk());
+  } catch (err) {
+    console.error('Dagelijkse afdruk mislukt:', err);
+  }
+}, { timezone: TIJDZONE });
+
 app.listen(PORT, () => {
   console.log(`Dagplanning draait op poort ${PORT} (melding ${MELDING_TIJD}, dagen ${MELDING_DAGEN}, ${TIJDZONE}, ${db.motor})`);
+  console.log(mailIngesteld()
+    ? `Afdruk wordt om ${AFDRUK_TIJD} gemaild naar ${process.env.AFDRUK_EMAIL} (planning van ${AFDRUK_VOOR})`
+    : 'Dagelijkse afdruk per e-mail staat uit (stel AFDRUK_EMAIL in).');
 });

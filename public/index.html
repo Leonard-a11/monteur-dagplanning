@@ -30,11 +30,16 @@
     .klus .bediening { display: flex; flex-direction: column; gap: .2rem; opacity: .35; transition: opacity .15s; }
     .klus:hover .bediening, .klus:focus-within .bediening { opacity: 1; }
     .bediening button { padding: .1rem .4rem; font-size: .8rem; }
+    .afwezig-label { font-size: .75rem; padding: .1rem .5rem; border-radius: 99px; background: #fde7e7; color: var(--rood); font-weight: 600; }
+    .monteur.is-afwezig .lijst { opacity: .55; }
+    .klus .extra { font-size: .82rem; color: var(--grijs); }
+    .klus .extra a { color: inherit; }
+    .klus .terugmelding { margin-top: .35rem; font-size: .85rem; background: var(--geel); border-radius: 6px; padding: .3rem .5rem; white-space: pre-wrap; }
     .apparaat { font-size: .75rem; padding: .1rem .45rem; border-radius: 99px; background: #fff; border: 1px solid var(--rand); color: var(--grijs); }
     .apparaat.aan { color: var(--groen); border-color: #a5d6a7; }
     .menu { position: relative; }
     .menu-lijst { position: absolute; right: 0; top: 110%; background: #fff; border: 1px solid var(--rand); border-radius: 8px; box-shadow: 0 6px 20px rgba(0,0,0,.12); display: grid; min-width: 220px; z-index: 5; padding: .3rem; }
-    .menu-lijst button { border: none; justify-content: flex-start; }
+    .menu-lijst button { border: none; justify-content: flex-start; text-align: left; }
     .menu-lijst button:hover { background: var(--blauw-licht); }
 
     /* Login */
@@ -98,7 +103,10 @@
         <span class="spacer"></span>
         <span class="klein-grijs" id="melding-info"></span>
         <button id="stuur">🔔 Melding nu sturen</button>
-        <button id="print">🖨️ Afdrukken</button>
+        <div class="menu">
+          <button id="print">🖨️ Afdrukken ▾</button>
+          <div class="menu-lijst" id="print-menu" hidden></div>
+        </div>
       </div>
       <label for="mededeling" id="mededeling-label">📢 Mededeling voor iedereen (komt bovenaan bij elke monteur)</label>
       <textarea id="mededeling" rows="1" placeholder="Bijv. 'Vrijdag om 15:00 toolbox-meeting in de werkplaats'"></textarea>
@@ -112,14 +120,24 @@
       <h2 id="klus-titel">Klus</h2>
       <div class="rij">
         <div><label for="k-tijd">Tijd</label><input id="k-tijd" placeholder="08:30"></div>
-        <div><label for="k-klant">Klant</label><input id="k-klant" placeholder="Naam klant / bedrijf"></div>
+        <div><label for="k-klant">Klant</label><input id="k-klant" placeholder="Naam klant / bedrijf" list="klantenlijst" autocomplete="off"></div>
       </div>
+      <datalist id="klantenlijst"></datalist>
       <label for="k-adres">Adres</label>
       <input id="k-adres" placeholder="Straat 1, Plaats">
+      <div class="rij" style="grid-template-columns:1fr 1fr">
+        <div><label for="k-telefoon">Telefoon</label><input id="k-telefoon" type="tel" placeholder="06-12345678"></div>
+        <div><label for="k-werkbon">Werkbonnummer</label><input id="k-werkbon"></div>
+      </div>
       <label for="k-omschrijving">Werkzaamheden / opmerkingen</label>
       <textarea id="k-omschrijving" rows="3"></textarea>
       <label for="k-onderdelen">Onderdelen meenemen <span class="klein-grijs">(één per regel, bijv. "2x filter F7")</span></label>
       <textarea id="k-onderdelen" rows="4" placeholder="2x filter F7&#10;1x V-snaar SPA 1250&#10;kitspuit"></textarea>
+      <div class="rij" style="grid-template-columns:1fr 1fr">
+        <div><label for="k-monteur">Monteur</label><select id="k-monteur"></select></div>
+        <div><label for="k-datum">Datum</label><input id="k-datum" type="date"></div>
+      </div>
+      <p id="k-opmerking" class="mededeling" style="margin:.8rem 0 0" hidden></p>
       <div class="knoppen">
         <button value="annuleer" formnovalidate>Annuleren</button>
         <button value="opslaan" class="primair">Opslaan</button>
@@ -139,8 +157,12 @@
       <div class="lijst" id="monteurs-lijst"></div>
       <details style="margin-top:1rem">
         <summary class="klein-grijs">⚙️ Instelling voor de ochtendmelding (Plesk)</summary>
-        <p class="klein-grijs">Maak in Plesk een <em>Geplande taak</em> van het type <strong>URL ophalen</strong>, op werkdagen om 08:00, met deze URL. Houd hem geheim.</p>
-        <div style="display:flex;gap:.5rem"><input id="cron-url" readonly><button class="klein" id="cron-kopieer">Kopieer</button></div>
+        <p class="klein-grijs">Maak in Plesk <em>Geplande taken</em> van het type <strong>URL ophalen</strong> met deze URL's. Houd ze geheim.</p>
+        <label>Ochtendmelding (werkdagen 08:00)</label>
+        <div style="display:flex;gap:.5rem"><input id="cron-url" readonly><button class="klein" data-kopieer="cron-url">Kopieer</button></div>
+        <label>Dagelijkse afdruk per e-mail (werkdagen, bijv. 07:00)</label>
+        <div style="display:flex;gap:.5rem"><input id="cron-afdruk" readonly><button class="klein" data-kopieer="cron-afdruk">Kopieer</button></div>
+        <p class="klein-grijs" id="afdruk-status"></p>
       </details>
       <div class="knoppen"><button id="beheer-sluit">Sluiten</button></div>
     </div>

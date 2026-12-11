@@ -1,5 +1,5 @@
 // Service worker: pushmeldingen + offline tonen van de laatst geladen planning.
-const CACHE = 'dagplanning-v1';
+const CACHE = 'dagplanning-v2';
 const STATISCH = ['/styles.css', '/monteur.js', '/icons/icon-192.png'];
 
 self.addEventListener('install', (e) => {

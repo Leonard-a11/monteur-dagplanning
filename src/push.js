@@ -48,6 +48,7 @@ export async function verstuurDagmeldingen(datum = vandaag(), { monteurId = null
   const plan = dagplanning(datum, monteurId);
   const resultaat = [];
   for (const m of plan.monteurs) {
+    if (m.afwezig) continue; // vrij/ziek: geen melding
     if (!m.klussen.length && !plan.mededeling) continue;
     const onderdelen = m.klussen.reduce((n, k) => n + k.onderdelen.length, 0);
     const delen = [];
@@ -73,14 +74,18 @@ export async function verstuurDagmeldingen(datum = vandaag(), { monteurId = null
   return resultaat;
 }
 
-/** De dagelijkse ochtendmelding: hooguit één keer per dag (ook als zowel de interne
- *  planner als een externe cron-aanroep afgaat). */
+/** Zorgt dat een dagelijkse taak hooguit één keer per dag draait (ook als zowel de
+ *  interne planner als een externe cron-aanroep afgaat). Geeft false als al gedaan. */
+export function claimVandaag(soort, datum = vandaag()) {
+  return db.prepare(`
+    INSERT INTO instellingen (sleutel, waarde) VALUES (?, ?)
+    ON CONFLICT(sleutel) DO UPDATE SET waarde = excluded.waarde WHERE waarde <> excluded.waarde
+  `).run(`laatste_${soort}`, datum).changes > 0;
+}
+
+/** De dagelijkse ochtendmelding (hooguit één keer per dag). */
 export async function verstuurOchtendmelding() {
   const datum = vandaag();
-  const claim = db.prepare(`
-    INSERT INTO instellingen (sleutel, waarde) VALUES ('laatste_ochtendmelding', ?)
-    ON CONFLICT(sleutel) DO UPDATE SET waarde = excluded.waarde WHERE waarde <> excluded.waarde
-  `).run(datum);
-  if (!claim.changes) return { datum, overgeslagen: 'vandaag al verstuurd' };
+  if (!claimVandaag('ochtendmelding', datum)) return { datum, overgeslagen: 'vandaag al verstuurd' };
   return { datum, resultaat: await verstuurDagmeldingen(datum) };
 }
