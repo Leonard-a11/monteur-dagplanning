@@ -314,13 +314,10 @@ function openPdf(indeling, monteurId = null) {
   window.open(url, '_blank');
 }
 function vulPrintMenu() {
-  const opties = Object.entries(sessie.indelingen).map(([k, naam]) => `<button data-pdf="${k}">📄 ${esc(naam)}</button>`);
-  opties.push('<button data-pdf="per-monteur,picklijst">📚 Alles (per monteur + picklijst)</button>');
+  const opties = Object.entries(sessie.indelingen).map(([k, naam], i) =>
+    `<button data-pdf="${k}">${i === 0 ? '<strong>📄 ' : '📄 '}${esc(naam)}${i === 0 ? '</strong>' : ''}</button>`);
   opties.push('<button data-pdf="scherm">🖥️ Dit scherm afdrukken</button>');
-  if (sessie.afdruk.aan) opties.push(`<button data-pdf="mail">✉️ Nu mailen naar ${esc(sessie.afdruk.aan_adres)}</button>`);
-  opties.push(`<p class="klein-grijs" style="margin:.4rem .6rem;max-width:260px">${sessie.afdruk.aan
-    ? `Automatisch: werkdagen om ${esc(sessie.afdruk.tijd)} per e-mail naar ${esc(sessie.afdruk.aan_adres)} (planning van ${sessie.afdruk.voor}).`
-    : 'Automatisch mailen van de afdruk staat uit. Zie README → "Dagelijkse afdruk".'}</p>`);
+  opties.push('<p class="klein-grijs" style="margin:.4rem .6rem;max-width:260px">Tip: aan het eind van de dag eerst op <em>Morgen</em> klikken, dan druk je de planning van morgen af.</p>');
   $('#print-menu').innerHTML = opties.join('');
 }
 $('#print').addEventListener('click', () => { $('#print-menu').hidden = !$('#print-menu').hidden; });
@@ -330,13 +327,6 @@ $('#print-menu').addEventListener('click', async (e) => {
   $('#print-menu').hidden = true;
   const keuze = b.dataset.pdf;
   if (keuze === 'scherm') return window.print();
-  if (keuze === 'mail') {
-    try {
-      const r = await api('/afdruk/mail', { methode: 'POST', body: { datum } });
-      toast(`Afdruk gemaild naar ${r.verstuurdNaar}`);
-    } catch (err) { toast(err.message); }
-    return;
-  }
   openPdf(keuze);
 });
 $('#vorige').addEventListener('click', () => zetDatum(plusDagen(datum, -1)));
@@ -349,12 +339,7 @@ $('#datum').addEventListener('change', (e) => e.target.value && zetDatum(e.targe
 const beheer = $('#monteurs-dialoog');
 $('#beheer').addEventListener('click', async () => {
   await toonMonteurs();
-  const urls = await api('/cron-url');
-  $('#cron-url').value = urls.url;
-  $('#cron-afdruk').value = urls.afdruk;
-  $('#afdruk-status').textContent = sessie.afdruk.aan
-    ? `Afdruk wordt gemaild naar ${sessie.afdruk.aan_adres}.`
-    : 'Let op: e-mail is nog niet ingesteld (AFDRUK_EMAIL), dus de afdruk-URL doet nu nog niets.';
+  $('#cron-url').value = (await api('/cron-url')).url;
   beheer.showModal();
 });
 document.querySelectorAll('[data-kopieer]').forEach((b) => b.addEventListener('click', async () => {

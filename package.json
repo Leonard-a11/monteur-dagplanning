@@ -16,7 +16,6 @@
     "better-sqlite3": "^12.4.1",
     "express": "^5.1.0",
     "node-cron": "^4.2.1",
-    "nodemailer": "^10.6.6",
     "pdfkit": "^0.21.0",
     "web-push": "^3.6.7"
   }

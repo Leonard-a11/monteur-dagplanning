@@ -1,14 +1,16 @@
-// Maakt de afdruk van de dagplanning als PDF (A4), in drie indelingen:
-//   per-monteur  – elke monteur een eigen pagina om mee te geven (met afvinkvakjes)
+// Maakt de afdruk van de dagplanning als PDF (A4):
+//   totaal       – overzicht van alle monteurs + picklijst (standaard)
 //   overzicht    – alle monteurs compact onder elkaar (zoals het oude A4'tje)
+//   per-monteur  – elke monteur een eigen pagina om mee te geven (met afvinkvakjes)
 //   picklijst    – alle onderdelen van de dag per monteur, voor het magazijn
 import PDFDocument from 'pdfkit';
 import { dagplanning, picklijst } from './db.js';
 
 export const INDELINGEN = {
+  totaal: 'Totaaloverzicht + picklijst',
+  overzicht: 'Alleen overzicht',
   'per-monteur': 'Per monteur een pagina',
-  overzicht: 'Overzicht op één A4',
-  picklijst: 'Picklijst magazijn',
+  picklijst: 'Alleen picklijst magazijn',
 };
 
 const BLAUW = '#1f4e79';
@@ -23,7 +25,7 @@ const mooieDatum = (iso) =>
   });
 
 /** Maakt een PDF-buffer. `indelingen` is een lijst, bijv. ['per-monteur', 'picklijst']. */
-export function maakPdf(datum, indelingen = ['per-monteur'], { monteurId = null } = {}) {
+export function maakPdf(datum, indelingen = ['totaal'], { monteurId = null } = {}) {
   const plan = dagplanning(datum);
   if (monteurId) plan.monteurs = plan.monteurs.filter((m) => m.id === Number(monteurId));
   const doc = new PDFDocument({ size: 'A4', margin: M, bufferPages: true, info: { Title: `Dagplanning ${datum}` } });
@@ -222,7 +224,7 @@ export function maakPdf(datum, indelingen = ['per-monteur'], { monteurId = null 
     }
   };
 
-  const bouwers = { 'per-monteur': perMonteur, overzicht, picklijst: pick };
+  const bouwers = { totaal: () => { overzicht(); pick(); }, 'per-monteur': perMonteur, overzicht, picklijst: pick };
   for (const i of indelingen) bouwers[i]?.();
   if (eerstePagina) overzicht();
 

@@ -38,7 +38,7 @@
     .apparaat { font-size: .75rem; padding: .1rem .45rem; border-radius: 99px; background: #fff; border: 1px solid var(--rand); color: var(--grijs); }
     .apparaat.aan { color: var(--groen); border-color: #a5d6a7; }
     .menu { position: relative; }
-    .menu-lijst { position: absolute; right: 0; top: 110%; background: #fff; border: 1px solid var(--rand); border-radius: 8px; box-shadow: 0 6px 20px rgba(0,0,0,.12); display: grid; min-width: 220px; z-index: 5; padding: .3rem; }
+    .menu-lijst { position: absolute; right: 0; top: 110%; background: #fff; border: 1px solid var(--rand); border-radius: 8px; box-shadow: 0 6px 20px rgba(0,0,0,.12); display: grid; min-width: 290px; z-index: 5; padding: .3rem; }
     .menu-lijst button { border: none; justify-content: flex-start; text-align: left; }
     .menu-lijst button:hover { background: var(--blauw-licht); }
 
@@ -157,12 +157,8 @@
       <div class="lijst" id="monteurs-lijst"></div>
       <details style="margin-top:1rem">
         <summary class="klein-grijs">⚙️ Instelling voor de ochtendmelding (Plesk)</summary>
-        <p class="klein-grijs">Maak in Plesk <em>Geplande taken</em> van het type <strong>URL ophalen</strong> met deze URL's. Houd ze geheim.</p>
-        <label>Ochtendmelding (werkdagen 08:00)</label>
+        <p class="klein-grijs">Maak in Plesk een <em>Geplande taak</em> van het type <strong>URL ophalen</strong>, op werkdagen om 08:00, met deze URL. Houd hem geheim.</p>
         <div style="display:flex;gap:.5rem"><input id="cron-url" readonly><button class="klein" data-kopieer="cron-url">Kopieer</button></div>
-        <label>Dagelijkse afdruk per e-mail (werkdagen, bijv. 07:00)</label>
-        <div style="display:flex;gap:.5rem"><input id="cron-afdruk" readonly><button class="klein" data-kopieer="cron-afdruk">Kopieer</button></div>
-        <p class="klein-grijs" id="afdruk-status"></p>
       </details>
       <div class="knoppen"><button id="beheer-sluit">Sluiten</button></div>
     </div>
