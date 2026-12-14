@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <link rel="icon" href="/icons/hevotec-192.png">
   <link rel="apple-touch-icon" href="/icons/hevotec-192.png">
-  <link rel="stylesheet" href="/styles.css?v=20261211b">
+  <link rel="stylesheet" href="/styles.css?v=20261214">
   <meta name="theme-color" content="#fdc600">
   <title>Dagplanning – Hevotec</title>
   <style>
@@ -75,6 +75,17 @@
     .klus .extra a { color: inherit; }
     .klus .terugmelding { margin-top: .4rem; font-size: .85rem; background: var(--geel-licht); border-left: 3px solid var(--geel); border-radius: 4px; padding: .3rem .5rem; white-space: pre-wrap; }
     .acties .menu-lijst { min-width: 290px; }
+    /* Wie werkt er vandaag: één klik per monteur */
+    .bezetting { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; margin: 0 0 1rem; background: #fff; border-radius: var(--radius); box-shadow: var(--schaduw); padding: .6rem .8rem; }
+    .bezetting .titel { font-weight: 700; margin-right: .3rem; }
+    .bezetting .telling { color: var(--grijs); font-size: .85rem; margin-left: auto; }
+    .chip { display: inline-flex; align-items: center; gap: .35rem; border: 2px solid var(--geel); background: var(--geel); color: var(--zwart); border-radius: 99px; padding: .2rem .7rem .2rem .25rem; font-weight: 700; font-size: .9rem; cursor: pointer; }
+    .chip .letter { width: 1.45rem; height: 1.45rem; border-radius: 50%; background: var(--zwart); color: var(--geel); display: inline-flex; align-items: center; justify-content: center; font-size: .75rem; }
+    .chip.uit { background: #fff; border-color: var(--rand); color: var(--grijs); }
+    .chip.uit .naam { text-decoration: line-through; }
+    .chip.uit .letter { background: var(--rand); color: var(--grijs); }
+    .chip .reden { font-weight: 600; font-size: .75rem; color: var(--rood); }
+    .chip:hover { filter: brightness(.96); }
     .menu-lijst button { text-align: left; }
     .menu-lijst button:hover { background: var(--geel-licht); }
 
@@ -156,6 +167,7 @@
       </div>
       <label for="mededeling" id="mededeling-label">📢 Mededeling voor iedereen (komt bovenaan bij elke monteur)</label>
       <textarea id="mededeling" rows="1" placeholder="Bijv. 'Vrijdag om 15:00 toolbox-meeting in de werkplaats'"></textarea>
+      <div class="bezetting geen-print" id="bezetting"></div>
       <div class="raster" id="raster"></div>
     </main>
   </div>
@@ -210,6 +222,6 @@
     </div>
   </dialog>
 
-  <script src="/planner.js?v=20261211b" type="module"></script>
+  <script src="/planner.js?v=20261214" type="module"></script>
 </body>
 </html>

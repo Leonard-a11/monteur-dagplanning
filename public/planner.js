@@ -92,7 +92,15 @@ function toon() {
     return;
   }
 
-  $('#raster').innerHTML = plan.monteurs.map((m) => `
+  // Keuzebalk: wie werkt er op deze dag (klik = aanwezig/afwezig wisselen)
+  const aanwezig = plan.monteurs.filter((m) => !m.afwezig).length;
+  $('#bezetting').innerHTML = `<span class="titel">👷 Wie werkt er?</span>${plan.monteurs.map((m) => `
+    <button class="chip ${m.afwezig ? 'uit' : ''}" data-bezetting="${m.id}" title="${m.afwezig ? `Afwezig (${esc(m.afwezig)}) – klik om aanwezig te zetten` : 'Aanwezig – klik om afwezig te zetten'}">
+      <span class="letter">${esc(m.naam.trim().charAt(0).toUpperCase())}</span><span class="naam">${esc(m.naam)}</span>${m.afwezig ? `<span class="reden">${esc(m.afwezig)}</span>` : ''}
+    </button>`).join('')}<span class="telling">${aanwezig} van ${plan.monteurs.length} aan het werk</span>`;
+
+  // Afwezige monteurs zonder klussen alleen in de keuzebalk; met klussen blijven ze zichtbaar (met label).
+  $('#raster').innerHTML = plan.monteurs.filter((m) => !m.afwezig || m.klussen.length).map((m) => `
     <section class="monteur ${m.afwezig ? 'is-afwezig' : ''}" data-monteur="${m.id}">
       <header>
         <span class="avatar" aria-hidden="true">${esc(m.naam.trim().charAt(0).toUpperCase())}</span>
@@ -238,6 +246,22 @@ klusDialoog.addEventListener('close', async () => {
 });
 
 // ---------- Acties in het raster ----------
+$('#bezetting').addEventListener('click', async (e) => {
+  const chip = e.target.closest('[data-bezetting]');
+  if (!chip) return;
+  const m = plan.monteurs.find((x) => String(x.id) === chip.dataset.bezetting);
+  const reden = m.afwezig ? '' : 'Vrij';
+  m.afwezig = reden || null; // direct tonen, daarna opslaan
+  toon();
+  try {
+    await api(`/afwezig/${datum}/${m.id}`, { methode: 'PUT', body: { reden } });
+    if (reden && m.klussen.length) toast(`Let op: ${m.naam} heeft nog ${m.klussen.length} klus(sen) op deze dag`);
+  } catch (err) {
+    toast(err.message);
+  }
+  laad().catch(() => {});
+});
+
 $('#raster').addEventListener('click', async (e) => {
   const knop = e.target.closest('button[data-actie]');
   if (!knop) return;

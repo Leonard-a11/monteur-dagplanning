@@ -52,7 +52,12 @@ function maakAfdruk(string $datum, array $indelingen, ?int $monteurId = null): s
     // Overzicht: alle monteurs als vakken in twee kolommen, zoals op het scherm (past meestal op één A4).
     $overzicht = function () use ($plan, $pagina, $mededeling) {
         $vakken = '';
+        $afwezigen = [];
         foreach ($plan['monteurs'] as $m) {
+            if ($m['afwezig'] && !$m['klussen']) {
+                $afwezigen[] = h($m['naam']) . ' <span class="grijs">(' . h($m['afwezig']) . ')</span>';
+                continue; // geen vak voor wie er niet is
+            }
             $vakken .= '<div class="vak' . ($m['afwezig'] ? ' is-afwezig' : '') . ($m['klussen'] ? '' : ' kort') . '"><div class="vak-kop"><span class="avatar">'
                 . h(strtoupper(kort(trim($m['naam']), 0, 1))) . '</span>' . h($m['naam'])
                 . ($m['afwezig'] ? '<span class="afwezig">' . h($m['afwezig']) . '</span>' : '') . '</div>';
@@ -72,7 +77,8 @@ function maakAfdruk(string $datum, array $indelingen, ?int $monteurId = null): s
             }
             $vakken .= '</div>';
         }
-        return $pagina('Planning monteurs', '<div class="past-op-1">' . $mededeling . '<div class="raster">' . $vakken . '</div></div>');
+        $afwezigRegel = $afwezigen ? '<div class="afwezig-regel"><b>Afwezig:</b> ' . implode(', ', $afwezigen) . '</div>' : '';
+        return $pagina('Planning monteurs', '<div class="past-op-1">' . $mededeling . $afwezigRegel . '<div class="raster">' . $vakken . '</div></div>');
     };
 
     $pick = function () use ($plan, $pagina, $vakje) {
@@ -195,6 +201,8 @@ function maakAfdruk(string $datum, array $indelingen, ?int $monteurId = null): s
   .raster { column-count: 2; column-gap: 4mm; }
   .vak { border: 1px solid #d6d6cf; border-radius: 2.5mm; font-size: 9pt; margin-bottom: 4mm; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
   .vak.kort { break-inside: avoid; }
+  .afwezig-regel { margin: 0 0 3.5mm; font-size: 9.5pt; }
+  .afwezig-regel b { color: #c62828; }
   .vak-kop { break-after: avoid; border-radius: 2.5mm 2.5mm 0 0; }
   .vervolg { display: none; background: #17191c; color: #fff; font-weight: 700; font-size: 8pt; padding: .8mm 2mm; margin: 0 0 1.2mm -2.2mm; border-radius: 1mm; }
   .vklus.toon-vervolg .vervolg { display: block; }
