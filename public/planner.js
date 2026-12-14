@@ -65,6 +65,9 @@ $('#uitloggen').addEventListener('click', async () => {
 });
 
 // ---------- Planning tonen ----------
+/** "08:00–10:30", of alleen de begintijd, of "tot 10:30". */
+const tijdTekst = (k) => (k.tijd && k.eindtijd ? `${k.tijd}–${k.eindtijd}` : k.tijd || (k.eindtijd ? `tot ${k.eindtijd}` : ''));
+
 async function zetDatum(d) {
   datum = d;
   $('#datum').value = d;
@@ -125,7 +128,7 @@ function toon() {
         ${m.klussen.length ? m.klussen.map((k, i) => `
           <div class="klus ${k.gedaan ? 'gedaan' : ''}" data-klus="${k.id}">
             <div>
-              <div class="kop">${k.tijd ? `<span class="tijd">${esc(k.tijd)}</span>` : ''}${esc(k.klant || k.adres || 'Klus')}</div>
+              <div class="kop">${tijdTekst(k) ? `<span class="tijd">${esc(tijdTekst(k))}</span>` : ''}${esc(k.klant || k.adres || 'Klus')}</div>
               ${k.klant && k.adres ? `<div class="adres">📍 ${esc(k.adres)}</div>` : ''}
               ${k.telefoon || k.werkbon ? `<div class="extra">${k.telefoon ? `📞 <a href="tel:${esc(k.telefoon)}">${esc(k.telefoon)}</a>` : ''}${k.telefoon && k.werkbon ? ' · ' : ''}${k.werkbon ? `Werkbon ${esc(k.werkbon)}` : ''}</div>` : ''}
               ${k.omschrijving ? `<div class="omschrijving">${esc(k.omschrijving)}</div>` : ''}
@@ -214,6 +217,7 @@ function openKlus(monteur, klus = null) {
   $('#k-opmerking').textContent = klus?.opmerking_monteur ? `💬 Terugmelding ${monteur.naam}: ${klus.opmerking_monteur}` : '';
   $('#klus-titel').textContent = `${klus ? 'Klus bewerken' : 'Nieuwe klus'} – ${monteur.naam}`;
   $('#k-tijd').value = klus?.tijd || '';
+  $('#k-eindtijd').value = klus?.eindtijd || '';
   $('#k-klant').value = klus?.klant || '';
   $('#k-adres').value = klus?.adres || '';
   $('#k-omschrijving').value = klus?.omschrijving || '';
@@ -231,13 +235,18 @@ klusDialoog.addEventListener('close', async () => {
     telefoon: $('#k-telefoon').value.trim(),
     werkbon: $('#k-werkbon').value.trim(),
     tijd: $('#k-tijd').value.trim(),
+    eindtijd: $('#k-eindtijd').value.trim(),
     klant: $('#k-klant').value.trim(),
     adres: $('#k-adres').value.trim(),
     omschrijving: $('#k-omschrijving').value.trim(),
     onderdelen: tekstNaarOnderdelen($('#k-onderdelen').value),
   };
   bewerkt = null;
-  if (!klus.tijd && !klus.klant && !klus.adres && !klus.omschrijving && !klus.onderdelen.length) return;
+  const minuten = (t) => { const m = /^\s*(\d{1,2})[:.](\d{2})/.exec(t || ''); return m ? m[1] * 60 + +m[2] : null; };
+  if (minuten(klus.tijd) !== null && minuten(klus.eindtijd) !== null && minuten(klus.eindtijd) <= minuten(klus.tijd)) {
+    toast('Let op: de eindtijd ligt vóór de begintijd');
+  }
+  if (!klus.tijd && !klus.eindtijd && !klus.klant && !klus.adres && !klus.omschrijving && !klus.onderdelen.length) return;
   try {
     await api('/klussen', { methode: 'POST', body: klus });
     if (klus.datum !== datum) toast(`Klus verplaatst naar ${mooi(klus.datum)}`);

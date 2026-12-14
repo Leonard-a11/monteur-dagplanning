@@ -67,7 +67,7 @@ function maakAfdruk(string $datum, array $indelingen, ?int $monteurId = null): s
             foreach ($m['klussen'] as $k) {
                 $extra = array_filter([$k['telefoon'] ? 'tel ' . $k['telefoon'] : '', $k['werkbon'] ? 'werkbon ' . $k['werkbon'] : '']);
                 $vakken .= '<div class="vklus"><div class="vervolg">' . h($m['naam']) . ' (vervolg)</div>'
-                    . '<div class="vklus-kop">' . ($k['tijd'] ? '<span class="tijd">' . h($k['tijd']) . '</span>' : '') . h($k['klant'] ?: $k['adres'] ?: 'Klus') . '</div>'
+                    . '<div class="vklus-kop">' . (tijdTekst($k) !== '' ? '<span class="tijd">' . h(tijdTekst($k)) . '</span>' : '') . h($k['klant'] ?: $k['adres'] ?: 'Klus') . '</div>'
                     . ($k['klant'] && $k['adres'] ? '<div class="grijs">' . h($k['adres']) . '</div>' : '')
                     . ($extra ? '<div class="grijs">' . h(implode(' · ', $extra)) . '</div>' : '')
                     . ($k['omschrijving'] ? '<div>' . nl2br(h($k['omschrijving'])) . '</div>' : '')
@@ -128,7 +128,7 @@ function maakAfdruk(string $datum, array $indelingen, ?int $monteurId = null): s
                     $k['onderdelen'] ? 'Onderdelen: ' . h(implode(', ', array_map('onderdeelTekst', $k['onderdelen']))) : '',
                 ]);
                 $inhoud .= '<div class="klus">' . $vakje($k['gedaan']) . '<div><div class="klus-kop">'
-                    . ($k['tijd'] ? '<span class="tijd">' . h($k['tijd']) . '</span>' : '') . h($k['klant'] ?: $k['adres'] ?: 'Klus') . '</div>'
+                    . (tijdTekst($k) !== '' ? '<span class="tijd">' . h(tijdTekst($k)) . '</span>' : '') . h($k['klant'] ?: $k['adres'] ?: 'Klus') . '</div>'
                     . '<div>' . implode('</div><div>', $regels) . '</div>'
                     . '<div class="notitie">Aantekening:</div><div class="notitie"></div></div></div>';
             }

@@ -178,7 +178,7 @@ function verstuurDagmeldingen(string $datum, ?int $monteurId = null, bool $gewij
         $eerste = $m['klussen'][0] ?? null;
         $regels = [$delen ? implode(', ', $delen) : 'Geen klussen gepland'];
         if ($eerste) {
-            $regels[] = 'Eerste: ' . implode(' – ', array_filter([$eerste['tijd'], $eerste['klant'] ?: $eerste['adres']]));
+            $regels[] = 'Eerste: ' . implode(' – ', array_filter([tijdTekst($eerste), $eerste['klant'] ?: $eerste['adres']]));
         }
         if ($plan['mededeling']) {
             $regels[] = '📢 ' . $plan['mededeling'];

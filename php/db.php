@@ -121,7 +121,7 @@ CREATE TABLE IF NOT EXISTS afwezig (
 SQL);
     // Kolommen die later zijn toegevoegd (bestaande databases bijwerken).
     $kolommen = array_column($db->query('PRAGMA table_info(klussen)')->fetchAll(), 'name');
-    foreach (['telefoon', 'werkbon', 'opmerking_monteur'] as $kolom) {
+    foreach (['telefoon', 'werkbon', 'opmerking_monteur', 'eindtijd'] as $kolom) {
         if (!in_array($kolom, $kolommen, true)) {
             $db->exec("ALTER TABLE klussen ADD COLUMN $kolom TEXT NOT NULL DEFAULT ''");
         }
@@ -237,6 +237,7 @@ function dagplanning(string $datum, ?int $monteurId = null): array
                 'datum' => $k['datum'],
                 'volgorde' => (int) $k['volgorde'],
                 'tijd' => $k['tijd'],
+                'eindtijd' => $k['eindtijd'],
                 'klant' => $k['klant'],
                 'adres' => $k['adres'],
                 'omschrijving' => $k['omschrijving'],
@@ -262,7 +263,7 @@ function slaKlusOp(array $klus): int
         $id = isset($klus['id']) && $klus['id'] ? (int) $klus['id'] : null;
         $velden = array_map(
             fn ($v) => trim((string) ($klus[$v] ?? '')),
-            ['tijd', 'klant', 'adres', 'omschrijving', 'telefoon', 'werkbon']
+            ['tijd', 'eindtijd', 'klant', 'adres', 'omschrijving', 'telefoon', 'werkbon']
         );
         $monteurId = (int) $klus['monteur_id'];
         $datum = (string) $klus['datum'];
@@ -276,12 +277,12 @@ function slaKlusOp(array $klus): int
             // Verplaatst naar andere monteur of dag: op tijd in diens lijst zetten.
             $opnieuwPlaatsen = (int) $oud['monteur_id'] !== $monteurId || $oud['datum'] !== $datum;
             voerUit(
-                'UPDATE klussen SET tijd = ?, klant = ?, adres = ?, omschrijving = ?, telefoon = ?, werkbon = ?, monteur_id = ?, datum = ? WHERE id = ?',
+                'UPDATE klussen SET tijd = ?, eindtijd = ?, klant = ?, adres = ?, omschrijving = ?, telefoon = ?, werkbon = ?, monteur_id = ?, datum = ? WHERE id = ?',
                 [...$velden, $monteurId, $datum, $id]
             );
         } else {
             voerUit(
-                'INSERT INTO klussen (tijd, klant, adres, omschrijving, telefoon, werkbon, monteur_id, datum, volgorde) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0)',
+                'INSERT INTO klussen (tijd, eindtijd, klant, adres, omschrijving, telefoon, werkbon, monteur_id, datum, volgorde) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 0)',
                 [...$velden, $monteurId, $datum]
             );
             $id = (int) db()->lastInsertId();
@@ -380,4 +381,15 @@ function klanten(): array
     return rijen("SELECT klant, adres, telefoon FROM klussen k
         WHERE klant <> '' AND id = (SELECT MAX(id) FROM klussen WHERE klant = k.klant)
         ORDER BY klant COLLATE NOCASE LIMIT 2000");
+}
+
+/** "08:00–10:30", of alleen de begintijd, of "tot 10:30". */
+function tijdTekst(array $k): string
+{
+    $van = trim((string) ($k['tijd'] ?? ''));
+    $tot = trim((string) ($k['eindtijd'] ?? ''));
+    if ($van !== '' && $tot !== '') {
+        return "$van–$tot";
+    }
+    return $van !== '' ? $van : ($tot !== '' ? "tot $tot" : '');
 }

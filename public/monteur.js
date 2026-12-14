@@ -43,6 +43,9 @@ async function laad() {
   }
 }
 
+/** "08:00–10:30", of alleen de begintijd, of "tot 10:30". */
+const tijdTekst = (k) => (k.tijd && k.eindtijd ? `${k.tijd}–${k.eindtijd}` : k.tijd || (k.eindtijd ? `tot ${k.eindtijd}` : ''));
+
 function toon() {
   const { naam, klussen, mededeling, datum, afwezig } = plan;
   document.title = `Dagplanning – ${naam}`;
@@ -86,7 +89,7 @@ function toon() {
         <div class="klus-kop">
           <input type="checkbox" data-klus="${k.id}" ${k.gedaan ? 'checked' : ''} aria-label="Klus gedaan">
           <div>
-            ${k.tijd ? `<div class="tijd">${esc(k.tijd)}</div>` : ''}
+            ${tijdTekst(k) ? `<div class="tijd">${esc(tijdTekst(k))}</div>` : ''}
             ${k.klant ? `<div class="klant">${esc(k.klant)}</div>` : ''}
             ${k.adres ? `<a class="adres" href="https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(k.adres)}" target="_blank" rel="noopener">📍 ${esc(k.adres)}</a>` : ''}
             ${k.telefoon || k.werkbon ? `<div class="extra">${k.telefoon ? `<a href="tel:${esc(k.telefoon.replace(/[^+\d]/g, ''))}">📞 ${esc(k.telefoon)}</a>` : ''}${k.werkbon ? `<span>Werkbon ${esc(k.werkbon)}</span>` : ''}</div>` : ''}

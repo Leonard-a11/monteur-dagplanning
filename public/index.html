@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <link rel="icon" href="/icons/hevotec-192.png">
   <link rel="apple-touch-icon" href="/icons/hevotec-192.png">
-  <link rel="stylesheet" href="/styles.css?v=20261214">
+  <link rel="stylesheet" href="/styles.css?v=20261214b">
   <meta name="theme-color" content="#fdc600">
   <title>Dagplanning – Hevotec</title>
   <style>
@@ -176,8 +176,9 @@
   <dialog id="klus-dialoog">
     <form method="dialog" id="klus-form">
       <h2 id="klus-titel">Klus</h2>
-      <div class="rij">
-        <div><label for="k-tijd">Tijd</label><input id="k-tijd" placeholder="08:30"></div>
+      <div class="rij" style="grid-template-columns:88px 88px 1fr">
+        <div><label for="k-tijd">Van</label><input id="k-tijd" placeholder="08:00" inputmode="numeric"></div>
+        <div><label for="k-eindtijd">Tot</label><input id="k-eindtijd" placeholder="10:30" inputmode="numeric"></div>
         <div><label for="k-klant">Klant</label><input id="k-klant" placeholder="Naam klant / bedrijf" list="klantenlijst" autocomplete="off"></div>
       </div>
       <datalist id="klantenlijst"></datalist>
@@ -222,6 +223,6 @@
     </div>
   </dialog>
 
-  <script src="/planner.js?v=20261214" type="module"></script>
+  <script src="/planner.js?v=20261214b" type="module"></script>
 </body>
 </html>
