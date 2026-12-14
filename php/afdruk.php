@@ -72,7 +72,7 @@ function maakAfdruk(string $datum, array $indelingen, ?int $monteurId = null): s
             }
             $vakken .= '</div>';
         }
-        return $pagina('Planning monteurs', $mededeling . '<div class="raster">' . $vakken . '</div>');
+        return $pagina('Planning monteurs', '<div class="past-op-1">' . $mededeling . '<div class="raster">' . $vakken . '</div></div>');
     };
 
     $pick = function () use ($plan, $pagina, $vakje) {
@@ -216,7 +216,23 @@ function maakAfdruk(string $datum, array $indelingen, ?int $monteurId = null): s
 <body>
 <div class="werkbalk"><button onclick="print()">🖨️ Afdrukken / PDF</button><span>Tip: kies bij printer "Opslaan als PDF" voor een PDF-bestand.</span></div>
 {$body}
-<script>document.fonts.ready.then(() => setTimeout(() => print(), 300));</script>
+<script>
+// Het overzicht moet op één A4 passen: is het te lang, dan wordt het stapsgewijs kleiner gemaakt.
+const MM = 96 / 25.4, HOOGTE = 262 * MM; // bruikbare hoogte van A4 binnen de marges (iets ruimte over)
+function pasOpEenPagina() {
+  document.querySelectorAll('.past-op-1').forEach((el) => {
+    const sectie = el.closest('.pagina');
+    el.style.zoom = 1;
+    const boven = el.getBoundingClientRect().top - (sectie.getBoundingClientRect().top + 14 * MM);
+    let z = 1;
+    while (el.getBoundingClientRect().height > HOOGTE - boven && z > 0.4) {
+      z -= 0.02;
+      el.style.zoom = z;
+    }
+  });
+}
+document.fonts.ready.then(() => { pasOpEenPagina(); setTimeout(() => print(), 300); });
+</script>
 </body>
 </html>
 HTML;
