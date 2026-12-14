@@ -389,7 +389,7 @@ function tijdTekst(array $k): string
     $van = trim((string) ($k['tijd'] ?? ''));
     $tot = trim((string) ($k['eindtijd'] ?? ''));
     if ($van !== '' && $tot !== '') {
-        return "$van–$tot";
+        return $van . "–" . $tot;
     }
     return $van !== '' ? $van : ($tot !== '' ? "tot $tot" : '');
 }
