@@ -53,7 +53,7 @@ function maakAfdruk(string $datum, array $indelingen, ?int $monteurId = null): s
     $overzicht = function () use ($plan, $pagina, $mededeling) {
         $vakken = '';
         foreach ($plan['monteurs'] as $m) {
-            $vakken .= '<div class="vak' . ($m['afwezig'] ? ' is-afwezig' : '') . '"><div class="vak-kop"><span class="avatar">'
+            $vakken .= '<div class="vak' . ($m['afwezig'] ? ' is-afwezig' : '') . ($m['klussen'] ? '' : ' kort') . '"><div class="vak-kop"><span class="avatar">'
                 . h(strtoupper(kort(trim($m['naam']), 0, 1))) . '</span>' . h($m['naam'])
                 . ($m['afwezig'] ? '<span class="afwezig">' . h($m['afwezig']) . '</span>' : '') . '</div>';
             if (!$m['klussen']) {
@@ -61,7 +61,7 @@ function maakAfdruk(string $datum, array $indelingen, ?int $monteurId = null): s
             }
             foreach ($m['klussen'] as $k) {
                 $extra = array_filter([$k['telefoon'] ? 'tel ' . $k['telefoon'] : '', $k['werkbon'] ? 'werkbon ' . $k['werkbon'] : '']);
-                $vakken .= '<div class="vklus">'
+                $vakken .= '<div class="vklus"><div class="vervolg">' . h($m['naam']) . ' (vervolg)</div>'
                     . '<div class="vklus-kop">' . ($k['tijd'] ? '<span class="tijd">' . h($k['tijd']) . '</span>' : '') . h($k['klant'] ?: $k['adres'] ?: 'Klus') . '</div>'
                     . ($k['klant'] && $k['adres'] ? '<div class="grijs">' . h($k['adres']) . '</div>' : '')
                     . ($extra ? '<div class="grijs">' . h(implode(' · ', $extra)) . '</div>' : '')
@@ -191,8 +191,13 @@ function maakAfdruk(string $datum, array $indelingen, ?int $monteurId = null): s
   table.pick td { padding: 1.4mm 1.5mm; border-bottom: 1px solid #e2e2dc; vertical-align: top; }
   table.pick td:first-child { width: 7mm; }
   table.pick .aantal { width: 16mm; font-weight: 700; }
-  .raster { display: grid; grid-template-columns: 1fr 1fr; gap: 4mm; align-items: start; }
-  .vak { border: 1px solid #d6d6cf; border-radius: 2.5mm; overflow: hidden; break-inside: avoid; font-size: 9pt; }
+  /* Kolommen als in een krant: een monteur met veel klussen loopt door in de volgende kolom. */
+  .raster { column-count: 2; column-gap: 4mm; }
+  .vak { border: 1px solid #d6d6cf; border-radius: 2.5mm; font-size: 9pt; margin-bottom: 4mm; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
+  .vak.kort { break-inside: avoid; }
+  .vak-kop { break-after: avoid; border-radius: 2.5mm 2.5mm 0 0; }
+  .vervolg { display: none; background: #17191c; color: #fff; font-weight: 700; font-size: 8pt; padding: .8mm 2mm; margin: 0 0 1.2mm -2.2mm; border-radius: 1mm; }
+  .vklus.toon-vervolg .vervolg { display: block; }
   .vak-kop { background: #17191c; color: #fff; font-weight: 700; font-size: 10.5pt; padding: 1.8mm 2.5mm; display: flex; align-items: center; gap: 2mm; }
   .avatar { width: 5.5mm; height: 5.5mm; border-radius: 50%; background: #fdc600; color: #17191c; display: inline-flex; align-items: center; justify-content: center; font-size: 8.5pt; flex: none; }
   .vak-kop .afwezig { margin-left: auto; background: #fde7e7; color: #c62828; border-radius: 99px; padding: 0 2mm; font-size: 8pt; }
@@ -221,14 +226,33 @@ function maakAfdruk(string $datum, array $indelingen, ?int $monteurId = null): s
 const MM = 96 / 25.4, HOOGTE = 262 * MM; // bruikbare hoogte van A4 binnen de marges (iets ruimte over)
 function pasOpEenPagina() {
   document.querySelectorAll('.past-op-1').forEach((el) => {
+    const raster = el.querySelector('.raster');
     const sectie = el.closest('.pagina');
-    el.style.zoom = 1;
-    const boven = el.getBoundingClientRect().top - (sectie.getBoundingClientRect().top + 14 * MM);
-    let z = 1;
-    while (el.getBoundingClientRect().height > HOOGTE - boven && z > 0.4) {
-      z -= 0.02;
+    const hoogte = () => el.getBoundingClientRect().bottom - (sectie.getBoundingClientRect().top + 14 * MM);
+    // Klus die in een nieuwe kolom begint: naam van de monteur erboven zetten.
+    const markeer = () => {
+      el.querySelectorAll('.toon-vervolg').forEach((k) => k.classList.remove('toon-vervolg'));
+      el.querySelectorAll('.vak').forEach((v) => {
+        let x = null;
+        v.querySelectorAll('.vklus').forEach((k) => {
+          const l = k.getBoundingClientRect().left;
+          if (x !== null && Math.abs(l - x) > 5) k.classList.add('toon-vervolg');
+          x = l;
+        });
+      });
+    };
+    const probeer = (z, k) => {
+      raster.style.columnCount = k;
       el.style.zoom = z;
+      markeer();
+      markeer(); // tweede keer: het vervolgkopje zelf kan de verdeling verschuiven
+      return hoogte() <= HOOGTE;
+    };
+    // Eerst op ware grootte met 2 of 3 kolommen, daarna stapje voor stapje kleiner (tot 50%).
+    for (let z = 1; z >= 0.5; z = Math.round((z - 0.02) * 100) / 100) {
+      if (probeer(z, 2) || probeer(z, 3)) return;
     }
+    probeer(0.5, 3);
   });
 }
 document.fonts.ready.then(() => { pasOpEenPagina(); setTimeout(() => print(), 300); });
