@@ -5,6 +5,10 @@ DirectoryIndex index.html
 <IfModule mod_headers.c>
   Header always set X-Content-Type-Options "nosniff"
   Header always set Referrer-Policy "no-referrer"
+  # Pagina's altijd opnieuw controleren, zodat een update direct zichtbaar is
+  <FilesMatch "\.html$">
+    Header set Cache-Control "no-cache"
+  </FilesMatch>
   <Files "sw.js">
     Header set Cache-Control "no-cache"
   </Files>
